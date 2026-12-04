@@ -31,7 +31,7 @@ class OperatorTrackerNode : public rclcpp::Node {
     d("zone.y_min", P.zone_y_min); d("zone.y_max", P.zone_y_max);
     d("lock.seconds", P.lock_seconds); d("lock.timeout", P.lock_timeout);
     i("lock.min_tape", P.lock_min_tape); d("lock.min_motion", P.lock_min_motion);
-    d("tape_timeout", P.tape_timeout); d("color_only_max", P.color_only_max); i("color_bad_scans", P.color_bad_scans); d("lost_stop", P.lost_stop); d("drop_lock", P.drop_lock);
+    d("tape_timeout", P.tape_timeout); d("color_only_max", P.color_only_max); i("color_bad_scans", P.color_bad_scans); d("lost_stop", P.lost_stop); d("goal_max_unseen", P.goal_max_unseen); d("coast_after", P.coast_after); d("coast_tau", P.coast_tau); d("drop_lock", P.drop_lock);
     d("resume_seconds", P.resume_seconds); d("reacquire_radius", P.reacquire_radius);
     d("height_tol", P.height_tol); d("ring_spacing", P.ring_spacing);
     i("height_bad_scans", P.height_bad_scans); d("input_timeout", P.input_timeout);
@@ -69,6 +69,7 @@ class OperatorTrackerNode : public rclcpp::Node {
     // depth people (front and back D456): may keep a track alive, never add tape (see depth_person_detector)
     use_depth_ = declare_parameter("use_depth", true); depth_dt_ = declare_parameter("depth.max_dt", 0.10);
     depth_dedup_ = declare_parameter("depth.dedup_dist", 0.80);
+    depth_need_color_ = declare_parameter("depth.require_color", true);
     const auto ct = declare_parameter("depth.candidates_topics", std::vector<std::string>{"/front_depth/candidates", "/back_depth/candidates"});
     const auto kt = declare_parameter("depth.colors_topics", std::vector<std::string>{"/front_depth/colors", "/back_depth/colors"});
     depth_.resize(std::min(ct.size(), kt.size()));
@@ -144,7 +145,7 @@ class OperatorTrackerNode : public rclcpp::Node {
       pub_people_->publish(pa);
       publishState();
       const auto* L = k_.locked();
-      if (L && k_.state() == opt::FOLLOWING) {
+      if (L && k_.goalValid(t)) {  // no pose while the operator is unseen: never chase a prediction
         geometry_msgs::msg::PoseWithCovarianceStamped o;
         o.header = m->header; o.pose.pose.orientation.w = 1;
         toBase(L->x, L->y, o.pose.pose.position.x, o.pose.pose.position.y);
@@ -178,6 +179,7 @@ class OperatorTrackerNode : public rclcpp::Node {
         if (dup) continue;
         b.range = std::hypot(b.x - p.x, b.y - p.y); b.height = o.height; b.geometry = true; b.tape = false; b.height_ok = false;
         if (col) b.color = ci->second->color[i];
+        if (depth_need_color_ && !b.color) continue;  // plain shapes: fences, vans, posts -> false stops
         v.push_back(b);
       }
     }
@@ -253,7 +255,7 @@ class OperatorTrackerNode : public rclcpp::Node {
     rclcpp::Subscription<OperatorCandidateArray>::SharedPtr sub;
     rclcpp::Subscription<operator_follow_msgs::msg::CandidateColors>::SharedPtr sub_col;
   };
-  bool use_depth_; double depth_dt_, depth_dedup_; std::vector<DepthSource> depth_;
+  bool use_depth_, depth_need_color_; double depth_dt_, depth_dedup_; std::vector<DepthSource> depth_;
   double imu_x_, imu_y_, ground_z_; size_t logged_ = 0;
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr pub_pose_;
   rclcpp::Publisher<FollowerState>::SharedPtr pub_state_;

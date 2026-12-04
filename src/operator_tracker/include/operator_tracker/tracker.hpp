@@ -41,6 +41,9 @@ struct Params {
   double color_only_max = 15.0;  // colour may stand in for tape at most this long [s]
   int color_bad_scans = 3;       // scans in a row with the other vest colour before AMBIGUOUS
   double lost_stop = 1.0;        // unseen for this long: stop [s]
+  double goal_max_unseen = 0.3;  // FOLLOWING but unseen for longer: no operator pose / goal (no chasing a prediction) [s]
+  double coast_after = 0.3;      // unseen for longer: the predicted velocity decays... [s]
+  double coast_tau = 0.5;        // ...with this time constant [s]
   double drop_lock = 10.0;       // stopped for this long: new handshake needed [s]
   double resume_seconds = 1.0;   // one clear match for this long before resuming [s]
   double reacquire_radius = 1.5; // search radius after losing the track [m]
@@ -85,6 +88,8 @@ class Tracker {
   int signatureColor() const { return sig_color_; }
   const std::vector<Track>& tracks() const { return T_; }
   const Track* locked() const { return find(lock_); }
+  // A goal may be produced: FOLLOWING and the operator was seen just now (not a coasting prediction).
+  bool goalValid(double t) const { const Track* L = locked(); return s_ == FOLLOWING && L && t - L->t_seen <= P_.goal_max_unseen; }
   std::vector<Transition> log;
   const Params& params() const { return P_; }
   double resumeProgress() const { return resume_t_ < 0 ? 0 : std::min(1.0, (t_ - resume_t_) / P_.resume_seconds); }
@@ -154,6 +159,7 @@ class Tracker {
   void predict(Track& k, double t) const {
     const double dt = t - k.t_pred;
     if (dt <= 0) return;
+    if (t - k.t_seen > P_.coast_after) { const double f = std::exp(-dt / P_.coast_tau); k.vx *= f; k.vy *= f; }  // unseen: do not run off
     k.x += k.vx * dt; k.y += k.vy * dt;
     const double q = P_.accel_std * P_.accel_std;
     const double a = k.P[0][0], b = k.P[0][1], d = k.P[1][1];

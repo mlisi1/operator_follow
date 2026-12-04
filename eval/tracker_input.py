@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Export detector candidates + GLIM poses as text for tracker_offline.
-usage: tracker_input.py <source_bag> <candidates_bag> <out.txt> [--depth=front,back|none] [--depth-dedup=0.8]
+usage: tracker_input.py <source_bag> <candidates_bag> <out.txt> [--depth=front,back|none] [--depth-dedup=0.8] [--depth-any]
+       (--depth-any: also depth people without vest colour; default needs colour, as operator_tracker_node)
        [--drop-lidar=t0,t1]  (bag-relative seconds: remove all lidar candidates then, to test depth redundancy)
 Depth candidates (flag 64) of the chosen cameras, when recorded, are added to the nearest lidar scan (within 0.1 s),
 moved with the robot pose, and dropped when a lidar or earlier depth candidate lies within depth-dedup metres
@@ -12,6 +13,7 @@ src, cand, out = args
 CAMS = next((o.split('=')[1] for o in opts if o.startswith('--depth=')), 'front,back')
 CAMS = [] if CAMS == 'none' else CAMS.split(',')
 DROP = next((tuple(map(float, o.split('=')[1].split(','))) for o in opts if o.startswith('--drop-lidar=')), None)
+ANY = '--depth-any' in opts
 DEDUP = float(next((o.split('=')[1] for o in opts if o.startswith('--depth-dedup=')), 0.8))
 IMU = np.array([0.222, 0.026]); G = []
 for _, m, _ in reader(src, ['/glim_ros/odom']):
@@ -50,6 +52,7 @@ with open(out, 'w') as f:
                 X = xa + np.cos(wa)*x - np.sin(wa)*y - xb; Y = ya + np.sin(wa)*x + np.cos(wa)*y - yb
                 bx, by = np.cos(wb)*X + np.sin(wb)*Y, -np.sin(wb)*X + np.cos(wb)*Y
                 if any(np.hypot(bx - q[0], by - q[1]) < DEDUP for q in rows[:n0]): n_dup[cam] += 1; continue
+                if not ANY and not k: continue  # no vest colour
                 rows.append((bx, by, np.hypot(bx, by), h, fl, k)); n_add[cam] += 1
         f.write(f'S {t:.4f} {pose(t)[0]:.4f} {pose(t)[1]:.4f} {pose(t)[2]:.5f} {len(rows)}\n')
         for x, y, r, h, fl, k in rows: f.write(f'{x:.3f} {y:.3f} {r:.3f} {h:.3f} {fl} {k}\n')

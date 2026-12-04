@@ -16,9 +16,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 
 ## Next session
 
-1. Depth people, front + back (done 2026-12-04, `docs/depth_people_status.md`). Open points: front false shapes
-   (fences, vans) may cause fail-safe stops; not measured on an operator lock walking through the wedge; live
-   `depth_format: raw` untested. New bags with infrared topics are coming from Michele: then test the IR cue.
+1. Depth people, front + back (done 2026-12-04, `docs/depth_people_status.md`), with two fixes: depth-only people
+   need vest colour; no goal while the operator is unseen. Open: sunlit yellow vests look white to the front camera;
+   not measured on an operator lock walking through the wedge; live `depth_format: raw` untested; strada 203.1 and
+   209.5 s >1 m errors (pre-existing) to check on photos. New bags with infrared topics are coming from Michele:
+   then test the IR cue.
+   Video: `python3 eval/make_video.py eval/out/video/operator_follow_depth.mp4` (~93 s, narrated with piper).
    Ask Michele whether the flag was moved or new bags exist. If so, re-run `lidar_blind.py` and adjust `az_min/az_max`.
 2. Re-check the 54 confirmed tracks on photos (`people_eval.py --sheet`). The 5 s rule was added after the last check.
 3. Look at the people markers in RViz (`run_demo.sh 3`; the rear node is now in the demo launch). They have never
@@ -43,8 +46,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - Depth (front and back) has no tape: it can only keep an existing track alive (via colour), never confirm, lock or
   resume. Depth candidates within 0.8 m of a lidar candidate are dropped, so one person never gives two observations.
 - Orange vs yellow is not a priority now (Michele, 2026-12-04); colour safety rules stay as they are.
+- Depth-only people need vest colour: plain depth shapes (fences, vans) caused false stops; a plain person seen only
+  by depth is the accepted cost.
+- No operator pose / goal after 0.3 s without an observation; the prediction slows down (no chasing a prediction).
 
 ## Tried and rejected
+- "Pale yellow" HSV rule for sunlit vests: the vest is near white (S ~20); the rule made orange vests ambiguous.
 - Fixed torso box for colour: camera aim was about 1 degree off, so it missed yellow vests. Now the largest patch.
 - Camera clicks in the label tool with a guessed distance: they caused most bad labels. Now refused.
 
@@ -65,7 +72,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && colcon build && source install/setup.bash
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color
-./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people      # 19, 8, 20, 10 tests
+./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people      # 19, 8, 21, 10 tests
 ./build/depth_person_detector/test_depth_person                                  # 17 tests
 cd eval && python3 -m pytest -q test                                             # 12 tests
 ./run_demo.sh 1|2|3 [rviz=true] [rate]        # RViz replay (ROS domain 62)

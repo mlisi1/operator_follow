@@ -51,19 +51,34 @@ give no cue: at worst a fail-safe stop, the same as plain lidar clusters.
 - Only ~15 depth people per bag matched a lidar cluster that failed the lidar shape test, so "depth supplies the
   shape" was not added.
 - **Simulated lidar outage** (`tracker_input.py --drop-lidar=141,151`, curva 11:38, workers 4-9 m ahead): confirmed
-  person-seconds in the 10 s: 28.3 with lidar, 1.5 without lidar, **8.7 without lidar but with front depth**. The
-  orange and yellow workers stayed confirmed for 4 s of the 10 s, then dropped.
-- Front false shapes (no colour): fence posts with vines, van flanks at ~4 m, lamp posts, bushes. They give no cue.
-  In the operator tracker they can cause a fail-safe AMBIGUOUS stop when they fall in the operator's gate.
-- Operator lock, strada 184 s scenario: 4 colourless front-depth observations, none near the operator, one inside
-  the handshake zone. The lock came 1 s earlier and the run went differently: 23.2 s following instead of 16.8 s,
-  ending with 1.2 s of >1 m error while the track coasted with no observation before LOST_HOLD (the run without
-  depth has the same coasting error at 203 s). Not a depth false association, but it shows how sensitive the
-  outcome is. Strada 245 s scenario: unchanged.
-- The front camera's washed-out yellow vests often get no colour (front sheet, curva 11:38, 141-144 s).
+  person-seconds in the 10 s: 28.3 with lidar, 1.5 without lidar, 5.2 without lidar but with front depth (8.7 before
+  the colour gate below). The orange-vest worker stays confirmed 3.8 s longer; the yellow-vest worker is lost at once
+  (his vest has no colour in this camera, see Limits).
+
+## Fixes (2026-12-04, second round)
+1. **Depth-only people need vest colour** (`depth.require_color: true` in operator_tracker; `--depth-any` in
+   `tracker_input.py` for the old behaviour). Front plain shapes (fence posts with vines, van flanks, lamp posts,
+   bushes) no longer enter the tracker and cannot cause false AMBIGUOUS stops. Depth people added: strada back 146 -> 43,
+   front 41 -> 3; curva front 44 -> 0. People results unchanged except curva confirmed tracks 24 -> 23 and curva 11:38
+   person-seconds 335.6 -> 334.1. Cost: a plain-clothed person seen only by depth (e.g. next to the operator in the
+   blind wedge) is not seen by the tracker.
+2. **No goal while the operator is unseen** (`goal_max_unseen` 0.3 s): FOLLOWING without an observation for longer
+   publishes no operator pose (offline: state `FOLLOWING_UNSEEN`). The predicted velocity decays after 0.3 s unseen
+   (`coast_after`, `coast_tau` 0.5 s), so the prediction no longer runs off. Strada 184 s scenario: 20.5 s following
+   with a goal and 2.7 s unseen without one (before: 16.8 s, or 23.2 s with depth). The run is now the same with and
+   without depth. Two labelled instants >1 m remain (203.1 s 1.3 m, 209.5 s 1.7 m), with lidar observations and also
+   without depth: pre-existing, to be checked on photos (at 209.5 s a taped cluster lies 1.2 m from the label).
+3. Tried and removed: a "pale yellow" rule (H 22-38, S >= 45, V >= 230). The washed-out yellow vest turned out to be
+   near white (S ~20) in the front camera, so the rule did not find it, and it made orange vests with bright stripes
+   ambiguous (curva 11:38 front orange 65 -> 30).
+
+## Limits
+- **A sunlit yellow vest looks white to the front camera** (curva 11:38, 141-144 s: saturation ~20, depth valid).
+  Colour cannot separate it from a white shirt. Tape (lidar) or the coming infrared cue must cover it.
+- Colour is still needed by the depth path, so this vest is invisible to depth-only tracking.
 
 ## Known problems
-- **Flag fringes colour a person orange.** Strada 218.4 s: a yellow-vest worker read as orange through the flag's
+- **Flag fringes colour a person orange** (orange vs yellow is not a priority now). Strada 218.4 s: a yellow-vest worker read as orange through the flag's
   thin fringes, which have no near-depth reading, so `near_mask` does not catch them. Single frames. The trackers need
   a 3:1 colour majority, and a wrong colour stops the robot rather than misleading it.
 - Not measured on the operator lock: there are no labels for curva 11:38 and no lock that walks through the wedge.

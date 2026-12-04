@@ -1,6 +1,6 @@
 // Deterministic offline run. stdin lines: "S t x y yaw n" then n lines "x y range h flags color" (base_link;
 // flags as OperatorCandidate, 64 = rear depth),
-// or "L t" (lock request). stdout: "t state id x y" per scan; transitions on stderr.
+// or "L t" (lock request). stdout: "t state id x y" per scan (FOLLOWING_UNSEEN: following, no goal); transitions on stderr.
 // args: key=value for the zone (zone_x_min etc.)
 #include <cstdio>
 #include <iostream>
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
     }
     k.update(t, p, v);
     const auto* L = k.locked();
-    printf("%.3f %s %d %.3f %.3f\n", t, opt::name(k.state()), k.lockedId(), L ? L->x : NAN, L ? L->y : NAN);
+    printf("%.3f %s %d %.3f %.3f\n", t, k.state() == opt::FOLLOWING && !k.goalValid(t) ? "FOLLOWING_UNSEEN" : opt::name(k.state()), k.lockedId(), L ? L->x : NAN, L ? L->y : NAN);
   }
   for (auto& e : k.log) fprintf(stderr, "%.1f %s -> %s: %s\n", e.t, opt::name(e.from), opt::name(e.to), e.reason.c_str());
 }

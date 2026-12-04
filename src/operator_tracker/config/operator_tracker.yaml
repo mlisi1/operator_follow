@@ -31,11 +31,15 @@ operator_tracker:
     use_depth: true                 # add D456-depth people (front + back) the lidar did not see (never tape: no lock, no confirm)
     depth.max_dt: 0.10              # largest depth - scan stamp difference [s]
     depth.dedup_dist: 0.80          # a lidar (or earlier depth) candidate this close is the same person: drop the depth one [m]
+    depth.require_color: true       # only depth people with vest colour (plain shapes: fences, vans, posts -> false stops)
     depth.candidates_topics: [/front_depth/candidates, /back_depth/candidates]
     depth.colors_topics: [/front_depth/colors, /back_depth/colors]
     color_only_max: 15.0            # ...but at most this long without tape [s]
     color_bad_scans: 3              # other colour seen this many scans in a row: stop
     lost_stop: 1.0                  # unseen for this long: stop [s]
+    goal_max_unseen: 0.3            # FOLLOWING but unseen longer: no operator pose published (no chasing a prediction) [s]
+    coast_after: 0.3                # unseen longer: predicted velocity decays... [s]
+    coast_tau: 0.5                  # ...with this time constant [s]
     drop_lock: 10.0                 # stopped for this long: new handshake [s]
     resume_seconds: 1.0             # one clear match for this long before resuming [s]
     reacquire_radius: 1.5           # search radius around the last sure position [m]

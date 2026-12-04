@@ -94,3 +94,17 @@ TEST(Color, AloneNeverResumes) {
   Sim s; s.color = 1; s.lock(); for (int i = 0; i < 20; ++i) s.step({});
   for (int i = 0; i < 50; ++i) s.step({Sim::person(2, 0, false, 1.75, 1)});
   EXPECT_EQ(s.k.state(), LOST_HOLD); }
+// While the operator is unseen there is no goal, and the prediction does not run off.
+TEST(Follow, NoGoalWhileUnseenAndNoRunaway) {
+  Sim s; s.lock(); ASSERT_EQ(s.k.state(), FOLLOWING);
+  for (int i = 0; i < 20; ++i) s.step({Sim::person(2 + 0.15 * i, 0, true)});  // walking away at 1.5 m/s
+  EXPECT_TRUE(s.k.goalValid(s.t));
+  const double x0 = s.k.locked()->x;
+  s.step({}); EXPECT_TRUE(s.k.goalValid(s.t));   // one missing scan: still fine
+  for (int i = 0; i < 4; ++i) s.step({});
+  EXPECT_EQ(s.k.state(), FOLLOWING); EXPECT_FALSE(s.k.goalValid(s.t));
+  for (int i = 0; i < 5; ++i) s.step({});
+  ASSERT_TRUE(s.k.locked());
+  EXPECT_LT(s.k.locked()->x - x0, 1.0);  // ~1 s unseen at 1.5 m/s: undamped would be 1.5 m
+  s.step({}); s.step({}); EXPECT_EQ(s.k.state(), LOST_HOLD);
+}
