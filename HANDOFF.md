@@ -84,5 +84,5 @@ Candidates without colour from before are in `eval/out/m1/`. Everything in `eval
 None of ours at handoff. Replays on ROS domain 73 belong to the curb_test session: leave them alone.
 
 ## Git
-Git repository since 2026-12-04 (branch `main`). `build/`, `install/`, `log/` and `eval/out/` are not in git.
+Git repository since 2026-12-04 (branch `main`), pushed to the private repo https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/` and `eval/out/` are not in git.
 Commit messages without a Co-Authored-By line (Michele's request).
