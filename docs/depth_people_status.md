@@ -67,7 +67,8 @@ give no cue: at worst a fail-safe stop, the same as plain lidar clusters.
    (`coast_after`, `coast_tau` 0.5 s), so the prediction no longer runs off. Strada 184 s scenario: 20.5 s following
    with a goal and 2.7 s unseen without one (before: 16.8 s, or 23.2 s with depth). The run is now the same with and
    without depth. Two labelled instants >1 m remain (203.1 s 1.3 m, 209.5 s 1.7 m), with lidar observations and also
-   without depth: pre-existing, to be checked on photos (at 209.5 s a taped cluster lies 1.2 m from the label).
+   without depth. On the photos the track is on the yellow-vest worker at both, and the label is on the photographer
+   beside him: a label issue, not a tracking error (labels not edited; for Michele to confirm).
 3. Tried and removed: a "pale yellow" rule (H 22-38, S >= 45, V >= 230). The washed-out yellow vest turned out to be
    near white (S ~20) in the front camera, so the rule did not find it, and it made orange vests with bright stripes
    ambiguous (curva 11:38 front orange 65 -> 30).

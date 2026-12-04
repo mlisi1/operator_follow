@@ -1,6 +1,6 @@
 // Deterministic offline run. stdin lines: "S t x y yaw n" then n lines "x y range h flags color" (base_link;
 // flags as OperatorCandidate, 64 = rear depth),
-// or "L t" (lock request). stdout: "t state id x y" per scan (FOLLOWING_UNSEEN: following, no goal); transitions on stderr.
+// or "L t [x_min x_max y_min y_max]" (lock request, optional zone), or "R t" (release). stdout: "t state id x y" per scan (FOLLOWING_UNSEEN: following, no goal); transitions on stderr.
 // args: key=value for the zone (zone_x_min etc.)
 #include <cstdio>
 #include <iostream>
@@ -17,7 +17,13 @@ int main(int argc, char** argv) {
     *m[a.substr(0, e)] = std::stod(a.substr(e + 1)); }
   opt::PeopleTracker pt(PP); opt::Tracker k(P); std::string c; double t;
   while (std::cin >> c >> t) {
-    if (c == "L") { if (!k.requestLock(t)) std::cerr << t << " request refused\n"; continue; }
+    if (c == "L") {  // "L t" or "L t x_min x_max y_min y_max" (zone for this request)
+      std::string rest; std::getline(std::cin, rest); double z[4];
+      if (std::sscanf(rest.c_str(), "%lf %lf %lf %lf", z, z + 1, z + 2, z + 3) == 4) k.setZone(z[0], z[1], z[2], z[3]);
+      if (!k.requestLock(t)) std::cerr << t << " request refused (not IDLE)\n";
+      continue;
+    }
+    if (c == "R") { k.release(t, "released by request"); continue; }
     opt::Pose2 p; int n; std::cin >> p.x >> p.y >> p.yaw >> n;
     std::vector<opt::Obs> v(n);
     for (auto& o : v) { double x, y; int f; std::cin >> x >> y >> o.range >> o.height >> f >> o.color;

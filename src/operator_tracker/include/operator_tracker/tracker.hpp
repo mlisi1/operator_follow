@@ -102,6 +102,8 @@ class Tracker {
     go(t, LOCKING, "handshake requested");
     return true;
   }
+  // Handshake zone in base_link [m] (offline replays: the recorded operators never stood in the default zone).
+  void setZone(double x0, double x1, double y0, double y1) { P_.zone_x_min = x0; P_.zone_x_max = x1; P_.zone_y_min = y0; P_.zone_y_max = y1; }
   void release(double t, const std::string& why) { lock_ = -1; if (s_ != IDLE) go(t, IDLE, why); }
 
   // Call from a timer too: stops when the input stops.
