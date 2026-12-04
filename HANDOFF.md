@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-04)
+# HANDOFF (2026-12-04, end of session)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -9,38 +9,60 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 | M0 bag survey | done, with corrections | `docs/M0_bag_survey.md` |
 | M1 lidar detector | built; target (90% within 10 m) **not proven** | `docs/M1_status.md` |
 | M2 operator tracker | built; works on parts of all 3 bags; **not finished** | `docs/M2_M3_status.md` |
-| M3 vest colour | built; precision gain **not measured**; did not lengthen following | `docs/M2_M3_status.md` |
-| Track every hi-vis person (Michele's request) | first version works; **not everyone yet** | `docs/M2_M3_status.md` |
+| M3 vest colour | built; precision gain **not measured**; IR cue waits for new bags | `docs/M2_M3_status.md` |
+| Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
+| Videos | 2 narrated videos (curva 11:38 mission; whole strada mission) | `eval/make_video.py`, `eval/make_mission_video.py` |
 | M4 Nav2 goals | not started | |
 
-## Next session
+## Done on 2026-12-04 (commits on `main`)
+- `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
+- Flag/pole confirmed by Michele as the cause of the lidar blind wedge (~150 deg). Back-depth person detector built,
+  then generalised to both cameras (`src/depth_person_detector`, nodes `front_depth`, `back_depth`).
+- `a460a72` Fixes: depth-only people need vest colour (fences/vans/posts no longer cause false stops); no operator pose
+  or goal after 0.3 s unseen, prediction velocity decays (`goal_max_unseen`, `coast_after`, `coast_tau`).
+- `6156113` Video 1: how it works + full mission in curva 11:38 (50-103 s: handshake, 30 s following, hold, resume, stop).
+- `c2fb74b` Video 2: whole strada bag at 2.75x with 4 manual lock requests (48, 104 s orange suit; 184, 245 s yellow
+  vest). 109 s following; error vs labels median 0.04 m. Offline tracker accepts a zone per lock request
+  (`L t x0 x1 y0 y1`) and `R t` (release); `eval/mission.py` replays a bag with such requests.
+- Determinism checked: the offline tracker gives byte-identical output; two ROS replays of strada gave identical lidar
+  (2625 scans) and back-depth (2616 frames) detections. Live nodes pair messages with wall-clock waits, so under heavy
+  load they are near-deterministic, not guaranteed.
+- Videos are in `eval/out/video/` (not in git; regenerate with the commands below).
 
-1. Depth people, front + back (done 2026-12-04, `docs/depth_people_status.md`), with two fixes: depth-only people
-   need vest colour; no goal while the operator is unseen. Open: sunlit yellow vests look white to the front camera;
-   not measured on an operator lock walking through the wedge; live `depth_format: raw` untested; strada 203.1 and
-   209.5 s >1 m errors: on the photos the track is on the yellow vest and the label is on the photographer next to
-   him (label issue, for Michele to confirm; labels not edited). 257.0 s: same person, 1.1 m apart along the line of sight. New bags with infrared topics are coming from Michele:
-   then test the IR cue.
-   Video: `python3 eval/make_video.py eval/out/video/operator_follow_mission.mp4` (~105 s, narrated with piper; full
-   mission in curva 11:38, 50-103 s: handshake, 30 s following, hold, resume, stop).
-   Second video: `python3 eval/make_mission_video.py eval/out/video/operator_follow_strada_mission.mp4` (~117 s): the
-   whole strada bag at 2.75x as a mission with 4 manual handshakes (48, 104 s orange suit; 184, 245 s yellow vest), built
-   with `eval/mission.py` (lock requests with their own zone). 109 s following; error vs labels median 0.04 m.
-   Ask Michele whether the flag was moved or new bags exist. If so, re-run `lidar_blind.py` and adjust `az_min/az_max`.
-2. Re-check the 54 confirmed tracks on photos (`people_eval.py --sheet`). The 5 s rule was added after the last check.
-3. Look at the people markers in RViz (`run_demo.sh 3`; the rear node is now in the demo launch). They have never
-   been seen there.
-4. Move `PeopleParams` into `config/operator_tracker.yaml`. They are fixed in `people.hpp`; CLAUDE.md wants parameters.
-5. Reduce changing numbers, drift onto lamp posts or the photographer, and misses of distant or hidden workers.
-6. Find why the leaf blower's lidar position left the track at strada 92.5 s.
-7. Labels needed from Michele: 20-30 s with everyone labelled, best from curva. Needed for false alarms and M1-M3.
-8. Then M4.
+## Next session
+1. **Ask Michele whether to freeze the parameters and tag the commit** (e.g. `git tag frozen-2026-12-04`) before the
+   new bags arrive. Asked at the end of the session; no answer yet. Reason: every threshold so far was tuned and scored
+   on the same three bags; a frozen run on new bags is the first honest test of generality.
+2. **When the new bags with infrared topics arrive** (Michele will provide them): run M0-style checks first
+   (topics present, emitter on/off alternation, depth quality on alternating frames), then the frozen pipeline
+   unchanged (`run_detector.sh`, `tracker_input.py`, `people_eval.py`, `mission.py`). Ideally with a real handshake in
+   the default zone (1.5-3 m ahead) and 20-30 s with everyone labelled. Then start the IR emitter on/off cue (M3).
+3. Ask Michele to confirm the strada labels at 203.1 and 209.5 s (prato-strada-2.csv, id 1): on the photos the
+   track is on the yellow vest and the label on the photographer beside him. Never edit labels ourselves.
+4. Ask whether the flag was moved. If so, re-run `lidar_blind.py` on new bags and adjust `az_min/az_max`,
+   `min_range`, `near_mask` in `src/depth_person_detector/config/back_depth.yaml`.
+5. Re-check the confirmed tracks on photos (`people_eval.py --sheet`); the 5 s rule came after the last check.
+6. Look at the people markers in RViz (`eval/run_demo.sh 3`; front/back depth nodes are in the demo launch).
+7. Move `PeopleParams` into `config/operator_tracker.yaml` (fixed in `people.hpp`; CLAUDE.md wants parameters).
+8. Reduce changing ids, drift onto lamp posts or the photographer, misses of distant or hidden workers.
+9. Find why the leaf blower's lidar position left the track at strada 92.5 s.
+10. Then M4 (Nav2 goals; combine with curb_test).
 
 ## Open questions for Michele
-- Was the flag moved, and are there new recordings? (Flag/pole confirmed as the blind-wedge cause on 2026-12-04.)
+- Freeze parameters and tag before testing on the new bags? (asked 2026-12-04)
+- Strada labels at 203.1 / 209.5 s on the photographer? (see Next session 3)
+- Was the flag moved?
 - May the robot restart on shape + vest colour without tape? Today: no. I suggested keeping no. Not answered.
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
+
+## What Michele said this session (2026-12-04)
+- Blind wedge = flag/pole. Rear-camera depth work approved.
+- New bags with infrared topics will come. Orange vs yellow is not a priority now (nice to have later).
+- Use the front camera depth too, for redundancy.
+- Commit without the Co-Authored-By line; push to the private GitHub repo.
+- Wanted videos of full missions (done: curva 11:38 and the whole strada mission). "The longer mission with manual
+  commands where we follow multiple operators" was read as the strada bag (remote-controlled, 265 s); not confirmed.
 
 ## Decisions and why
 - Robot motion comes from GLIM, not the EKF: the EKF heading is wrong in strada.
@@ -49,26 +71,36 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - "Confirmed" people need tape. Colour alone took plants for yellow vests (215 tracks, then 52).
 - People tracking is separate from the operator lock and never chooses who to follow.
 - Depth (front and back) has no tape: it can only keep an existing track alive (via colour), never confirm, lock or
-  resume. Depth candidates within 0.8 m of a lidar candidate are dropped, so one person never gives two observations.
-- Orange vs yellow is not a priority now (Michele, 2026-12-04); colour safety rules stay as they are.
-- Depth-only people need vest colour: plain depth shapes (fences, vans) caused false stops; a plain person seen only
-  by depth is the accepted cost.
+  resume. Depth candidates within 0.8 m of a lidar (or earlier depth) candidate are dropped: one person, one observation.
+- Depth-only people need vest colour: plain depth shapes caused false stops; a plain person seen only by depth is the
+  accepted cost. Lidar-outage test (curva 11:38, 141-151 s): confirmed person-seconds 28.3 lidar, 1.5 none,
+  5.2 front depth (8.7 before this rule).
 - No operator pose / goal after 0.3 s without an observation; the prediction slows down (no chasing a prediction).
+- Orange vs yellow is not a priority (Michele); colour safety rules stay as they are.
 
 ## Tried and rejected
 - "Pale yellow" HSV rule for sunlit vests: the vest is near white (S ~20); the rule made orange vests ambiguous.
+- "Depth supplies the shape" for lidar clusters that fail the shape test: only ~15 cases per bag, not worth it.
 - Fixed torso box for colour: camera aim was about 1 degree off, so it missed yellow vests. Now the largest patch.
 - Camera clicks in the label tool with a guessed distance: they caused most bad labels. Now refused.
 
-## Known problems
+## Known problems and limits
+- **Generality not shown.** Colour thresholds, the tape rule, camera aim corrections and today's colour gate were
+  chosen on the same three bags they are scored on (one site, one sunny day). The demo handshake zones and times
+  were picked per bag (strada 48/104 s from a search for the longest clean follow). The default handshake zone was
+  tried once on a bag and failed (nobody stood there).
+- Sunlit yellow vests look white to the front camera: colour cannot find them; tape or IR must.
+- Flag fringes can colour a yellow vest orange in the back camera (single frames).
+- Front plain shapes are ignored by the tracker now, but still published by the detector.
 - Static-reflector memory uses the EKF and is off in the demos. Sign rejection is untested on bags.
-- No real recording tested with two hi-vis people crossing.
-- The default handshake square (1.5-3 m ahead) was tried once on a bag and failed; nobody stood there.
+- No real recording with two hi-vis people crossing. No dusk/night data.
+- Not measured: an operator lock walking through the blind wedge. Live `depth_format: raw` untested.
 - The M0 scripts' image projection still has the fold bug (`camgeom.py` is fixed). M0 colour statistics are suspect.
 - `m1_eval.py` precision is valid only where everyone is labelled.
 
 ## Labels (`eval/labels/`): Michele's work, never edit
-- `prato-strada.csv` (backup: `prato-strada.original.csv`) and `prato-strada-2.csv` are Michele's.
+- `prato-strada.csv` (backup: `prato-strada.original.csv`) and `prato-strada-2.csv` are Michele's. Their meta files
+  have no classes; `people_eval.py` reports class "?" for them.
 - `*.clean.csv` are our filtered copies. They leave out labels with no lidar object, so scores on them are optimistic.
 - `clean_strada_labels.py` builds the first one. The second was built by a one-off command (no object at the spot, plus
   203.1, 208.0 and 209.5 s removed; class set to yellow).
@@ -76,25 +108,29 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ## Commands
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && colcon build && source install/setup.bash
-./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color
-./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people      # 19, 8, 21, 10 tests
-./build/depth_person_detector/test_depth_person                                  # 17 tests
-cd eval && python3 -m pytest -q test                                             # 12 tests
-./run_demo.sh 1|2|3 [rviz=true] [rate]        # RViz replay (ROS domain 62)
-./run_detector.sh <bag> out/depth/<name> 1.0 64  # record detections + colours + front/back depth (one domain per parallel run)
-python3 tracker_input.py <bag> out/depth/<name>/candidates out/depth/<name>/in.txt [--depth=front,back|none] [--drop-lidar=t0,t1]
+./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
+./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 21, 10 tests
+./build/depth_person_detector/test_depth_person                                              # 17 tests
+cd eval && python3 -m pytest -q test                                                         # 12 tests
+./run_demo.sh 1|2|3 [rviz=true] [rate]           # RViz replay (ROS domain 62)
+./run_detector.sh <bag_dir> out/depth/<name> 1.0 64   # lidar + colour + front/back depth (one domain per parallel run; ~bag length)
+python3 tracker_input.py <bag_dir> out/depth/<name>/candidates out/depth/<name>/in_front_back.txt [--depth=front,back|none] [--depth-any] [--drop-lidar=t0,t1]
+python3 people_eval.py <in.txt> out/labels/<name>_cache.npz [labels.csv ...] [--sheet out.jpg]
 python3 m2_eval.py <in.txt> <cache.npz> <labels.csv> <id> <t_lock> [zone_x_min=..]
-python3 people_eval.py <in.txt> <cache.npz> [labels.csv ...] [--sheet out.jpg]
-python3 people_missed.py <in.txt> <cache.npz> <out.jpg>
-python3 lidar_blind.py <bag> t1 t2 ...
-python3 rear_depth_survey.py <bag> <out> t1 t2 ...; python3 depth_review.py <bag> <cand_bag> <out.jpg> --cam=front|back
+python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/mission/strada "48:12,16,-1.9,1.1" "104:12,16,-0.7,2.3" "184:5,8,2,5" "245:-3,-1,1,3"
+python3 make_video.py out/video/operator_follow_mission.mp4                   # ~105 s, piper voice en_US-lessac
+python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # ~117 s
+python3 depth_review.py <bag_dir> <cand_bag> <out.jpg> [n] --cam=front|back; python3 rear_depth_survey.py <bag_dir> <out> t...
+python3 lidar_blind.py <bag_dir> t1 t2 ...; python3 people_missed.py <in.txt> <cache.npz> <out.jpg>
 ```
-Bags: `/home/elechim/curb_test/bags/`. Recorded detections with front/back depth: `eval/out/depth/{prato-strada,prato-curva,prato-curva-1138}/` (older: `eval/out/m3/`, `eval/out/rear/`).
-Candidates without colour from before are in `eval/out/m1/`. Everything in `eval/out/` can be regenerated.
+Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`). Detections with front/back depth:
+`eval/out/depth/{prato-strada,prato-curva,prato-curva-1138}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
+Everything in `eval/out/` can be regenerated.
 
 ## Running jobs
-None of ours at handoff. Replays on ROS domain 73 belong to the curb_test session: leave them alone.
+None of ours at handoff. Replays and road_edge_perception nodes on ROS domain 73 belong to the curb_test session:
+leave them alone.
 
 ## Git
-Git repository since 2026-12-04 (branch `main`), pushed to the private repo https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/` and `eval/out/` are not in git.
-Commit messages without a Co-Authored-By line (Michele's request).
+Branch `main`, private remote https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/`, `eval/out/` are
+not in git. Commit messages without a Co-Authored-By line (Michele's request).
