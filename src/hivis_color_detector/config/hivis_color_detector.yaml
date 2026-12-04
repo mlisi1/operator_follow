@@ -1,0 +1,24 @@
+# Thresholds measured on strada labels (OpenCV HSV: hue 0-180). Lighting-dependent: recheck for dusk and night.
+hivis_color_detector:
+  ros__parameters:
+    yellow.h0: 24            # hue range
+    yellow.h1: 38
+    yellow.s: 85             # lowest saturation
+    yellow.v: 100            # lowest brightness
+    yellow.min_area: 0.02    # smallest patch [m^2]
+    orange.h0: 174           # hue range wraps through 0 (red-orange)
+    orange.h1: 13
+    orange.s: 120
+    orange.v: 70
+    orange.min_area: 0.05    # [m^2]
+    half_width: 0.40         # patch centre must be this close to the person, sideways [m]
+    z_min: 0.5               # search from this height [m]
+    z_max: 2.0               # ...to this [m]
+    share_dist: 0.6          # another candidate this close in the image: colour unknown [m]
+    share_depth: 6.0         # ...unless it is this much farther away [m]
+    max_range: 25.0          # [m]
+    ground_z: -0.40          # ground in base_link [m]
+    max_image_dt: 0.06       # largest time difference image - scan [s]
+    max_wait: 0.15           # wait this long for the images [s]
+    front.yaw_fix_deg: 1.2   # measured aim error [deg]
+    back.yaw_fix_deg: 0.8

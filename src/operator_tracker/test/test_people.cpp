@@ -1,0 +1,30 @@
+#include <gtest/gtest.h>
+#include "operator_tracker/people.hpp"
+using namespace opt;
+static Obs ob(double x, double y, bool tape, int col = 0) { Obs o; o.x = x; o.y = y; o.range = std::hypot(x, y); o.geometry = true; o.tape = tape; o.color = col; return o; }
+static std::vector<Person> conf(const PeopleTracker& k) { std::vector<Person> v; for (auto& p : k.people()) if (p.status == CONFIRMED) v.push_back(p); return v; }
+TEST(People, ThreeWorkersAllConfirmed) { PeopleTracker k;
+  for (int i = 1; i < 50; ++i) k.update(.1 * i, {ob(5, i * .05, i % 3 == 0, 1), ob(9, 2, i % 4 == 0, 2), ob(12 - i * .05, -3, i % 4 == 0, 2)});
+  EXPECT_EQ(conf(k).size(), 3u); }
+TEST(People, SunlitPlantIsNot) { PeopleTracker k; for (int i = 1; i < 80; ++i) k.update(.1 * i, {ob(8, 1, false, 1)}); EXPECT_EQ(k.people()[0].status, CANDIDATE); }
+TEST(People, OrangeWithoutTapeIsProbable) { PeopleTracker k; for (int i = 1; i < 80; ++i) k.update(.1 * i, {ob(8, 1, false, 2)}); EXPECT_EQ(k.people()[0].status, UNSURE); }
+TEST(People, TapedPostIsNotConfirmed) { PeopleTracker k; for (int i = 1; i < 80; ++i) k.update(.1 * i, {ob(8, 1, true)}); EXPECT_EQ(k.people()[0].status, UNSURE); }
+TEST(People, PlainPersonIsNot) { PeopleTracker k; for (int i = 1; i < 80; ++i) k.update(.1 * i, {ob(8, i * .1, false)}); EXPECT_TRUE(conf(k).empty()); }
+TEST(People, CrossingDifferentColoursKeepIds) { PeopleTracker k; int y = 0, o = 0;
+  for (int i = 1; i < 80; ++i) { k.update(.1 * i, {ob(6, -4 + .1 * i, i % 2, 1), ob(6.5, 4 - .1 * i, i % 2, 2)});
+    if (i == 30) for (auto& p : conf(k)) (p.color() == 1 ? y : o) = p.id; }
+  auto c = conf(k); ASSERT_EQ(c.size(), 2u); for (auto& p : c) EXPECT_EQ(p.id, p.color() == 1 ? y : o); }
+TEST(People, ShortOcclusionKeepsId) { PeopleTracker k; int id = 0;
+  for (int i = 1; i < 60; ++i) { if (i > 30 && i < 45) k.update(.1 * i, {}); else k.update(.1 * i, {ob(6, 1, i % 2, 1)}); if (i == 29) id = conf(k).at(0).id; }
+  ASSERT_EQ(conf(k).size(), 1u); EXPECT_EQ(conf(k)[0].id, id); }
+TEST(People, NoCueForLongIsNoLongerConfirmed) { PeopleTracker k; for (int i = 1; i < 40; ++i) k.update(.1 * i, {ob(6, i * .05, true, 1)});
+  EXPECT_EQ(conf(k).size(), 1u); for (int i = 40; i < 100; ++i) k.update(.1 * i, {ob(6, 2, false)}); EXPECT_TRUE(conf(k).empty()); }
+// Rear depth in the lidar blind wedge gives shape + vest colour, never tape.
+TEST(People, ConfirmedWorkerWalksThroughBlindWedgeKeepsId) { PeopleTracker k; int id = 0;
+  for (int i = 1; i < 40; ++i) k.update(.1 * i, {ob(-4, 1 + i * .02, i % 2, 2)});
+  ASSERT_EQ(conf(k).size(), 1u); id = conf(k)[0].id;
+  for (int i = 40; i < 100; ++i) k.update(.1 * i, {ob(-4, 1.8 + (i - 40) * .02, false, 2)});  // 6 s depth only, orange
+  ASSERT_EQ(conf(k).size(), 1u); EXPECT_EQ(conf(k)[0].id, id); }
+TEST(People, DepthOnlyNeverConfirms) { PeopleTracker k;
+  for (int i = 1; i < 200; ++i) k.update(.1 * i, {ob(-4, 2 + i * .01, false, 2), ob(-5, 3, false, 1)});
+  EXPECT_TRUE(conf(k).empty()); }

@@ -1,0 +1,53 @@
+# Front camera: redundancy for the lidar ahead of the robot (the whole front field of view).
+# Depth gives shape only (no tape): downstream these may keep an existing track alive, never confirm or lock.
+front_depth:
+  ros__parameters:
+    depth_format: bag_gzip     # bag_gzip: the bags' ".../image_raw/zstd" topic (header + gzip); raw: sensor_msgs/Image 16UC1
+    depth_topic: /front_camera/camera/aligned_depth_to_color/image_raw/zstd
+    color_topic: /front_camera/camera/color/image_raw/compressed
+    frame_id: base_link
+    min_period: 0.09           # process at most one depth frame per this [s] (~lidar rate)
+    max_image_dt: 0.05         # largest colour - depth stamp difference [s]
+    max_wait: 0.15             # wait this long for the colour image [s]
+    step: 4                    # use every 4th pixel in both directions
+    az_min: 310.0              # sector wraps through 0: the whole front field of view (+-45 deg) [deg]
+    az_max: 50.0
+    min_range: 1.0             # [m]
+    max_range: 8.0             # [m]; D456 depth noise grows with range squared
+    ground_z: -0.40            # expected ground in base_link [m]; refined each frame from depth
+    ground_search: 0.20        # ground points lie within this of ground_z [m]
+    min_h: 0.15                # points above the ground used for clustering [m]
+    max_h: 2.4
+    cell: 0.15                 # clustering grid [m]
+    min_points: 40             # smaller clusters are ignored (sampled pixels)
+    person_h_min: 1.3          # standing person height [m]
+    person_h_max: 2.1
+    truncated_h_min: 0.9       # top cut by the image (person closer than ~2 m): this height suffices [m]
+    max_bottom: 0.40           # must stand on the ground: lowest point below this [m] (rejects the flag)
+    width_min: 0.20            # across the line of sight [m]
+    width_max: 0.90            # wider: car, wall, two people together
+    depth_max: 1.20            # along the line of sight [m]
+    torso_lo: 0.5              # vest colour read on the cluster's own pixels at these heights [m]
+    torso_hi: 1.8
+    near_mask: 0.0             # no flag in front: off [m]
+    near_grow: 24              # ...within this many pixels (full size)
+    yellow.h0: 24              # HSV thresholds as hivis_color_detector (OpenCV hue 0-180)
+    yellow.h1: 38
+    yellow.s: 85
+    yellow.v: 100
+    yellow.min_area: 0.02      # [m^2]
+    orange.h0: 174
+    orange.h1: 13
+    orange.s: 120
+    orange.v: 70
+    orange.min_area: 0.05      # [m^2]
+    camera.tx: 0.336           # front camera mount in base_link [m] (as hivis_color_detector)
+    camera.ty: -0.045
+    camera.tz: 0.278
+    camera.yaw_deg: 0.0
+    camera.yaw_fix_deg: 1.2    # measured aim error [deg]
+    camera.pitch_deg: -3.3     # curb_test pitch correction [deg]
+    camera.fx: 647.51
+    camera.fy: 646.58
+    camera.cx: 647.42
+    camera.cy: 361.89

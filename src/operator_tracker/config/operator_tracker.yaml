@@ -1,0 +1,46 @@
+# operator_tracker. Values are first choices from walking speed and sensor noise, not tuned on labels.
+operator_tracker:
+  ros__parameters:
+    odom_topic: /glim_ros/odom      # robot motion (the EKF heading is wrong in strada)
+    candidates_topic: /reflective_cluster_detector/candidates
+    imu_x: 0.222                    # base_link -> imu_link, the frame GLIM tracks [m]
+    imu_y: 0.026                    # [m]
+    robot_ground_z: -0.40           # ground in base_link [m], drawing and pose height only
+    accel_std: 2.0                  # walking acceleration [m/s^2]
+    meas_std: 0.12                  # cluster centre noise [m]
+    gate_sigma: 3.0                 # association gate [standard deviations]
+    gate_min: 0.35                  # [m]
+    gate_max: 0.80                  # [m]
+    max_speed: 3.0                  # fastest person speed [m/s]
+    merge_dist: 0.35                # clusters closer than this are one person [m]
+    track_forget: 1.5               # drop other tracks unseen this long [s]
+    max_range: 15.0                 # ignore farther clusters [m]
+    static_age: 3.0                 # a tapeless track standing this long is clutter [s]
+    static_radius: 0.40             # ...if it stays within this [m]
+    zone.x_min: 1.5                 # handshake zone in base_link [m]
+    zone.x_max: 3.0
+    zone.y_min: -1.0
+    zone.y_max: 1.0
+    lock.seconds: 2.0               # one steady candidate for this long [s]
+    lock.timeout: 15.0              # give up [s]
+    lock.min_tape: 5                # scans with tape during the handshake
+    lock.min_motion: 0.5            # must have moved this far before (rejects posts) [m]
+    tape_timeout: 2.0               # no tape for this long: stop [s]
+    use_color: true                 # vest colour may stand in for tape on an existing lock
+    color_wait: 0.30                # wait this long for colours [s]
+    use_depth: true                 # add D456-depth people (front + back) the lidar did not see (never tape: no lock, no confirm)
+    depth.max_dt: 0.10              # largest depth - scan stamp difference [s]
+    depth.dedup_dist: 0.80          # a lidar (or earlier depth) candidate this close is the same person: drop the depth one [m]
+    depth.candidates_topics: [/front_depth/candidates, /back_depth/candidates]
+    depth.colors_topics: [/front_depth/colors, /back_depth/colors]
+    color_only_max: 15.0            # ...but at most this long without tape [s]
+    color_bad_scans: 3              # other colour seen this many scans in a row: stop
+    lost_stop: 1.0                  # unseen for this long: stop [s]
+    drop_lock: 10.0                 # stopped for this long: new handshake [s]
+    resume_seconds: 1.0             # one clear match for this long before resuming [s]
+    reacquire_radius: 1.5           # search radius around the last sure position [m]
+    height_tol: 0.30                # height difference allowed, plus ring_spacing * range [m]
+    ring_spacing: 0.035             # VLP16 ring spacing [rad]
+    height_bad_scans: 5             # wrong heights in a row before stopping
+    input_timeout: 0.5              # no input for this long: stop [s]
+    pose_jump_speed: 4.0            # faster robot motion than this: odometry jump, drop the lock [m/s]

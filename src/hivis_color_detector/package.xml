@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>hivis_color_detector</name>
+  <version>0.1.0</version>
+  <description>Vest colour (yellow/orange) of lidar candidates from the cameras (HSV, no ML).</description>
+  <maintainer email="noreply@example.com">operator_follow</maintainer>
+  <license>Proprietary</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>operator_follow_msgs</depend>
+  <depend>libopencv-dev</depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

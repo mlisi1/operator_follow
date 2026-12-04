@@ -1,0 +1,22 @@
+{
+ "pose_source": "glim",
+ "ids": {
+  "0": {
+   "class": "orange"
+  },
+  "1": {
+   "class": "yellow"
+  },
+  "2": {
+   "class": "orange"
+  },
+  "3": {
+   "class": "orange"
+  },
+  "4": {
+   "class": "orange"
+  }
+ },
+ "source_sha256": "c7275ab161df7ec4a9391eead573d3db9b6e42cc2c0f348574414002dab5b4ef",
+ "complete": false
+}

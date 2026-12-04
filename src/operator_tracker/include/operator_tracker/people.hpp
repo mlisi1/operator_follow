@@ -1,0 +1,127 @@
+// Tracks EVERY person in hi-vis clothing. Independent of the operator lock in tracker.hpp, and never
+// used to choose who to follow. Pure C++ (no ROS). Positions are in a fixed frame.
+//
+// A track starts on a person-like lidar cluster. It becomes CONFIRMED when hi-vis evidence (tape or
+// vest colour) builds up over several scans AND tape was seen in a few of them. UNSURE: orange but no
+// tape yet (often a distant worker), or tape on something that never moved and shows no vest colour
+// (post, sign). Yellow without tape counts for nothing: sunlit plants look the same.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <vector>
+#include "operator_tracker/tracker.hpp"  // Obs, Pose2
+
+namespace opt {
+
+enum PersonStatus { CANDIDATE = 0, UNSURE = 1, CONFIRMED = 2 };
+
+struct PeopleParams {
+  double accel_std = 2.0, meas_std = 0.15;   // [m/s^2], [m]
+  double meas_per_m = 0.01;                  // extra noise per metre of range [m/m]
+  double gate_sigma = 3.0, gate_min = 0.40, gate_max = 1.2;  // [std], [m], [m]
+  double max_speed = 3.0, max_range = 25.0;  // [m/s], [m]
+  double merge_dist = 0.40;                  // closer clusters/tracks are one person [m]
+  double gain = 1.0, loss = 0.08, cap = 10;  // evidence per scan with / without a cue, and its limit
+  double confirm = 4.0, unconfirm = 0.5;     // evidence levels
+  double cue_timeout = 5.0;                  // no tape or colour for this long: no longer confirmed [s]
+  int min_tape = 3;                          // scans with tape before confirming
+  int min_shape = 3;                         // scans with a person shape before confirming
+  double min_motion = 0.6;                   // tape-only tracks must move this far [m]
+  double keep = 3.0, keep_unconfirmed = 0.6; // unseen tracks are kept this long [s]
+};
+
+struct Person {
+  int id = 0; PersonStatus status = CANDIDATE;
+  double x = 0, y = 0, vx = 0, vy = 0, p = 0.05, pv = 0, v = 1.0;  // state and covariance (both axes)
+  double t = 0, t_seen = 0, t_first = 0, range = 0, evidence = 0;
+  double x0 = 0, y0 = 0, move = 0;
+  double t_cue = -1e9;                       // last tape or vest colour
+  int hits = 0, shape = 0, tape = 0, n_color[3] = {0, 0, 0};
+  int color() const { return n_color[1] + n_color[2] < 3 ? 0 : n_color[1] >= 3 * n_color[2] ? 1 : n_color[2] >= 3 * n_color[1] ? 2 : 0; }
+};
+
+class PeopleTracker {
+ public:
+  explicit PeopleTracker(const PeopleParams& p = PeopleParams()) : P_(p) {}
+  const std::vector<Person>& people() const { return T_; }
+  void reset() { T_.clear(); t_ = -1; }
+
+  void update(double t, std::vector<Obs> obs) {
+    if (t <= t_) { if (t < t_ - 1.0) reset(); else return; }
+    t_ = t;
+    obs.erase(std::remove_if(obs.begin(), obs.end(), [&](const Obs& o) { return !(o.geometry || o.tape) || o.range > P_.max_range; }), obs.end());
+    mergeObs(obs);
+    for (auto& k : T_) predict(k, t);
+    struct Pair { double c; size_t k, o; };
+    std::vector<Pair> pairs;
+    for (size_t k = 0; k < T_.size(); ++k) for (size_t o = 0; o < obs.size(); ++o) {
+      const int ck = T_[k].color();
+      if (ck && obs[o].color && ck != obs[o].color) continue;  // a yellow person does not turn orange
+      const double d = std::hypot(obs[o].x - T_[k].x, obs[o].y - T_[k].y);
+      if (d > gate(T_[k], obs[o].range)) continue;
+      // confirmed people choose first; a cue on the cluster is preferred
+      pairs.push_back({d + (T_[k].status == CONFIRMED ? 0 : 0.3) + (T_[k].status == CONFIRMED && !obs[o].tape && !obs[o].color ? 0.15 : 0), k, o});
+    }
+    std::sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.c < b.c; });
+    std::vector<char> ku(T_.size(), 0), ou(obs.size(), 0);
+    for (auto& p : pairs) if (!ku[p.k] && !ou[p.o]) { ku[p.k] = ou[p.o] = 1; correct(T_[p.k], obs[p.o], t); }
+    for (size_t o = 0; o < obs.size(); ++o) if (!ou[o]) {
+      Person k; k.id = next_++; k.x = k.x0 = obs[o].x; k.y = k.y0 = obs[o].y; k.t = k.t_first = t;
+      T_.push_back(k); touch(T_.back(), obs[o], t);
+    }
+    dropDuplicates();
+    T_.erase(std::remove_if(T_.begin(), T_.end(), [&](const Person& k) {
+      return t - k.t_seen > (k.status == CONFIRMED ? P_.keep : P_.keep_unconfirmed); }), T_.end());
+  }
+
+ private:
+  void mergeObs(std::vector<Obs>& o) const {
+    for (size_t i = 0; i < o.size(); ++i) for (size_t j = i + 1; j < o.size();) {
+      if (std::hypot(o[i].x - o[j].x, o[i].y - o[j].y) >= P_.merge_dist || (o[i].color && o[j].color && o[i].color != o[j].color)) { ++j; continue; }
+      if ((o[j].tape || o[j].color) && !(o[i].tape || o[i].color)) std::swap(o[i], o[j]);
+      o[i].geometry |= o[j].geometry; o[i].tape |= o[j].tape; if (!o[i].color) o[i].color = o[j].color;
+      o.erase(o.begin() + j);
+    }
+  }
+  double r2(double range) const { const double s = P_.meas_std + P_.meas_per_m * range; return s * s; }
+  double gate(const Person& k, double range) const { return std::clamp(P_.gate_sigma * std::sqrt(k.p + r2(range)), P_.gate_min, P_.gate_max); }
+  void predict(Person& k, double t) const {
+    const double dt = t - k.t; if (dt <= 0) return;
+    if (t - k.t_seen > 0.5) { const double f = std::exp(-dt / 1.0); k.vx *= f; k.vy *= f; }  // unseen: slow down, do not fly off
+    k.x += k.vx * dt; k.y += k.vy * dt;
+    const double q = P_.accel_std * P_.accel_std;
+    k.p += 2 * dt * k.pv + dt * dt * k.v + q * std::pow(dt, 4) / 4; k.pv += dt * k.v + q * dt * dt * dt / 2; k.v += q * dt * dt;
+    k.v = std::min(k.v, 4.0); k.t = t;
+  }
+  void correct(Person& k, const Obs& o, double t) const {
+    const double S = k.p + r2(o.range), a = k.p / S, b = k.pv / S, ex = o.x - k.x, ey = o.y - k.y;
+    k.x += a * ex; k.y += a * ey; k.vx += b * ex; k.vy += b * ey;
+    const double sp = std::hypot(k.vx, k.vy); if (sp > P_.max_speed) { k.vx *= P_.max_speed / sp; k.vy *= P_.max_speed / sp; }
+    const double pv = k.pv; k.v -= b * pv; k.pv = (1 - a) * pv; k.p = (1 - a) * k.p;
+    touch(k, o, t);
+  }
+  void touch(Person& k, const Obs& o, double t) const {
+    if (o.tape || o.color) k.t_cue = t;
+    k.t_seen = t; k.range = o.range; ++k.hits; k.shape += o.geometry; k.tape += o.tape; ++k.n_color[o.color];
+    if (k.hits == 5) { k.x0 = k.x; k.y0 = k.y; }
+    if (k.hits > 5) k.move = std::max(k.move, std::hypot(k.x - k.x0, k.y - k.y0));
+    k.evidence = std::clamp(k.evidence + P_.gain * (o.tape + (o.color > 0)) - (o.tape || o.color ? 0 : P_.loss), 0.0, P_.cap);
+    const bool seen_color = k.n_color[1] + k.n_color[2] >= 3;
+    if (k.status == CONFIRMED) { if (t - k.t_cue > P_.cue_timeout) { k.status = CANDIDATE; k.evidence = 0; k.tape = 0; k.n_color[1] = k.n_color[2] = 0; } }
+    else if (k.evidence >= P_.confirm && k.shape >= P_.min_shape) {
+      if (k.tape >= P_.min_tape) k.status = seen_color || k.move >= P_.min_motion ? CONFIRMED : UNSURE;
+      else k.status = k.color() == 2 ? UNSURE : CANDIDATE;
+    } else if (k.evidence < P_.unconfirm) k.status = CANDIDATE;
+  }
+  void dropDuplicates() {
+    for (size_t i = 0; i < T_.size(); ++i) for (size_t j = i + 1; j < T_.size();) {
+      const bool same = std::hypot(T_[i].x - T_[j].x, T_[i].y - T_[j].y) < P_.merge_dist * 0.6 && !(T_[i].color() && T_[j].color() && T_[i].color() != T_[j].color());
+      if (!same || (T_[i].t_seen == t_ && T_[j].t_seen == t_)) { ++j; continue; }
+      if (T_[j].status > T_[i].status) std::swap(T_[i], T_[j]);
+      if (T_[j].t_seen > T_[i].t_seen) { T_[i].x = T_[j].x; T_[i].y = T_[j].y; T_[i].t_seen = T_[j].t_seen; }
+      T_.erase(T_.begin() + j);
+    }
+  }
+  PeopleParams P_; std::vector<Person> T_; double t_ = -1; int next_ = 1;
+};
+}  // namespace opt

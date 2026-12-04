@@ -1,0 +1,58 @@
+# reflective_cluster_detector: VLP16 operator candidates.
+# Values come from sensor physics and the M0 survey (docs/M0_bag_survey.md), not tuned on labels yet.
+reflective_cluster_detector:
+  ros__parameters:
+    input_topic: /velodyne_points
+    base_frame: base_link
+    odom_frame: odom
+    lidar_height: -1.0            # sensor height above the ground under the robot [m]; <0 = TF z - robot_ground_z
+
+    ground:
+      robot_ground_z: -0.40       # ground under the robot in base_link [m] (TF says -0.373, cameras -0.427)
+      azimuth_bin_deg: 1.0        # width of one scan-line ground column [deg]
+      max_slope_deg: 12.0         # steepest ground between consecutive ground returns [deg]
+      max_step: 0.12              # rise always accepted as ground; also the limit for vertical objects [m]
+      group_dr: 0.25              # returns within this range form one group for the vertical-object test [m]
+      min_height: 0.15            # points lower than this above ground are ground [m]
+      max_height: 2.6             # ignore returns higher than this above ground [m]
+
+    range:
+      min: 0.8                    # ignore the robot itself [m]
+      max: 25.0                   # beyond ~20 m a hi-vis person has almost no reflective hits (M0) [m]
+
+    cluster:
+      cell: 0.15                  # occupancy cell; 8-connected cells join [m]
+      min_points: 5
+      split_width: 0.9            # clusters wider than this are split at gaps... [m]
+      split_gap: 0.12             # ...larger than this along the major axis [m]
+
+    sensor:                       # VLP16
+      max_elevation_deg: 15.0
+      min_elevation_deg: -15.0
+      ring_spacing_deg: 2.0
+
+    reflective:
+      threshold: 101.0            # calibrated mode: 0-100 diffuse, 101-255 retroreflector [intensity]
+      min_points: 1               # reflective points at body height for HAS_REFLECTOR
+      band_merge: 0.12            # reflective points closer than this in height form one band [m]
+      band_min_height: 0.10       # plausible tape heights above ground: ankles... [m]
+      band_max_height: 1.70       # ...to shoulders [m]
+
+    person:                       # limits degrade with range through the sensor model (see detector.hpp)
+      min_height: 1.30            # [m]
+      max_height: 2.15            # [m]
+      min_width: 0.20             # [m]
+      max_width: 1.00             # [m]
+      max_depth: 0.90             # [m]
+      max_bottom: 0.50            # lowest return must be this close to the ground [m]
+
+    reject:
+      sign_min_height: 1.80       # reflective returns above this are sign plates [m]
+      max_person_reflective_fraction: 0.40  # a person is mostly diffuse (M0 p90 0.16-0.32)
+      fraction_min_rings: 3       # apply the fraction test only with >= this many rings on the cluster
+      car_min_length: 1.60        # any horizontal extent above this is a vehicle/structure [m]
+
+    static_memory:                # odom cells where reflective returns persist (signs, parked plates)
+      cell: 0.5                   # [m]
+      max_gap: 1.5                # a pause longer than this restarts the presence timer [s]
+      forget: 5.0                 # cells without hits for this long are dropped [s]

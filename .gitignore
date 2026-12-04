@@ -1,0 +1,9 @@
+# colcon output
+build/
+install/
+log/
+# regenerable evaluation output (replays, caches, sheets): ~500 MB
+eval/out/
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,10 @@
+{
+ "pose_source": "glim",
+ "ids": {
+  "1": {
+   "class": "yellow"
+  }
+ },
+ "complete": false,
+ "note": "no-object and wrong-distance labels removed: recall on this file is optimistic"
+}
