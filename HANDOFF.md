@@ -21,7 +21,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    not measured on an operator lock walking through the wedge; live `depth_format: raw` untested; strada 203.1 and
    209.5 s >1 m errors (pre-existing) to check on photos. New bags with infrared topics are coming from Michele:
    then test the IR cue.
-   Video: `python3 eval/make_video.py eval/out/video/operator_follow_depth.mp4` (~93 s, narrated with piper).
+   Video: `python3 eval/make_video.py eval/out/video/operator_follow_mission.mp4` (~105 s, narrated with piper; full
+   mission in curva 11:38, 50-103 s: handshake, 30 s following, hold, resume, stop).
    Ask Michele whether the flag was moved or new bags exist. If so, re-run `lidar_blind.py` and adjust `az_min/az_max`.
 2. Re-check the 54 confirmed tracks on photos (`people_eval.py --sheet`). The 5 s rule was added after the last check.
 3. Look at the people markers in RViz (`run_demo.sh 3`; the rear node is now in the demo launch). They have never

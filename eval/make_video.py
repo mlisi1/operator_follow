@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explainer video (~1.5 min) of the depth-people work, from bag footage, with piper narration.
+"""Explainer video (~2 min) with a full tracking mission (curva 11:38, 50-103 s), from bag footage, piper narration.
 usage: make_video.py <out.mp4>   (needs eval/out/depth/* from run_detector.sh and tracker_input.py; piper, ffmpeg)
 Bags: /home/elechim/curb_test/bags. Nothing here touches the robot."""
 import sys, os, gzip, subprocess, wave, numpy as np, cv2
@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); TMP = os.path.join(os.path.di
 os.makedirs(TMP, exist_ok=True)
 BAGS = '/home/elechim/curb_test/bags'; VOICE = '/home/elechim/.sobits_tts/piper/en_US-lessac-medium.onnx'
 EXE = os.path.join(HERE, '../install/operator_tracker/lib/operator_tracker/tracker_offline')
-F = {s: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', s) for s in (18, 20, 22, 26, 28, 30, 34, 46, 60)}
+F = {s: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', s) for s in (18, 20, 22, 26, 28, 30, 34, 40, 46, 60)}
 FR = {s: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', s) for s in (18, 20, 22, 26, 28, 30)}
 BG = (24, 26, 30); ORANGE = (255, 140, 0); GREEN = (60, 220, 120); RED = (235, 70, 60); GREY = (150, 150, 150)
 
@@ -139,24 +139,24 @@ def topdown(win, t, R=None, P=None, size=600, half=11.0, wedge=None, title=None)
 
 # ---------------------------------------------------------------- narration
 SEG = [
-    ('title', "Following a road worker in high-visibility clothing, with no machine learning. Just a lidar, two depth "
-              "cameras, and a careful tracker."),
-    ('wedge', "The Velodyne finds people by the retroreflective tape on their clothing. But behind-left, the robot's flag "
-              "and its pole block the lidar. Workers standing there simply disappear."),
-    ('depth', "So we read the rear depth camera. We keep points above the ground in that sector, cluster them, and keep "
-              "only standing, person-sized shapes that touch the ground. The hanging flag fails that test. The vest "
-              "colour is read on the person's own pixels."),
-    ('track', "Depth never counts as tape: it can only keep an existing track alive. On the left, lidar only: the "
-              "worker's track dies. On the right, with depth, he stays confirmed, with the same number, fourteen "
-              "seconds longer."),
-    ('front', "The front camera runs the same detector, for redundancy. Normally the lidar already sees these people. "
-              "In a simulated ten second lidar outage, front depth keeps the orange-vest worker confirmed for four more "
-              "seconds."),
-    ('fixes', "Two fixes, and one limit. A depth detection the lidar did not see now needs vest colour, so fences and "
-              "vans no longer stop the robot. While the operator is unseen, no goal is sent, and the prediction slows "
-              "down instead of running off. The limit: a sunlit yellow vest looks white to the front camera. Colour "
-              "cannot find it. The tape, and soon infrared, must."),
-    ('end', "Everything was tested on recorded bags only. Next: the new infrared recordings, and goals for Nav two."),
+    ('title', [(0, "Following a road worker in high-visibility clothing, with no machine learning.")], 0),
+    ('how', [(0, "Three sensors feed the tracker. The Velodyne finds clusters with retroreflective tape. The front and back "
+                 "depth cameras find standing person shapes. The cameras read the vest colour. Every worker in hi-vis is "
+                 "tracked, but only the operator, chosen by a handshake, is followed. When unsure, the robot stops.")], 0),
+    ('depth', [(0, "Behind-left, the robot's flag blocks the lidar. There, the back depth camera finds the workers as "
+                   "standing shapes that touch the ground. The hanging flag fails that test.")], 0),
+    ('mission', 'EVENTS', 0),
+    ('end', [(0, "Two fixes today: a depth-only detection needs vest colour, and no goal is sent while the operator is "
+                 "unseen. Everything ran on recorded bags only. Next: the infrared recordings, and Nav two goals.")], 0),
+]
+MISSION_TALK = [  # bag time, text
+    (49.8, "A full mission. A handshake is requested: exactly one person with tape must stand in the zone."),
+    (54.5, "Locked. The green ring is the operator. Other hi-vis workers get their own number, but are never followed."),
+    (66.0, "The operator is tracked with a constant velocity Kalman filter, in the odometry frame, and matched only "
+           "inside a gate around the prediction."),
+    (83.7, "Here the operator is hidden for a moment. The robot stops and holds. One clear match with tape, and it "
+           "resumes."),
+    (92.3, "Lost again. After ten seconds without the operator, the lock is dropped, and a new handshake is needed."),
 ]
 
 
@@ -271,27 +271,143 @@ def seg_fixes(n):
 def seg_end(n):
     for i in range(n):
         f = canvas(); caption(f, 'Summary')
-        rows = [('Back depth', 'worker in the blind wedge confirmed 14 s longer'), ('Front depth', 'carries a vest wearer through a lidar outage (4 s of 10 s here)'),
-                ('Safety', 'depth never adds tape: no lock, no confirmation from depth'), ('Tested', 'bags only; never commanded the robot'),
-                ('Limit', 'sunlit yellow vests look white: tape / infrared needed'), ('Next', 'infrared bags (emitter on/off), Nav2 goals')]
+        rows = [('Mission', 'handshake, 30 s following, hold, resume, stop when lost'), ('Back depth', 'worker in the blind wedge confirmed 14 s longer'),
+                ('Front depth', 'carries a vest wearer through a lidar outage'), ('Fixes', 'depth-only needs vest colour; no goal while unseen'),
+                ('Limit', 'sunlit yellow vests look white: tape / infrared needed'), ('Tested', 'bags only; never commanded the robot')]
         for j, (a, b) in enumerate(rows):
             text(f, (80, 130 + j * 76), a, 30, ORANGE); text(f, (330, 134 + j * 76), b, 26, bold=False)
         yield f
 
 
-GEN = {'title': seg_title, 'wedge': seg_wedge, 'depth': seg_depth, 'track': seg_track, 'front': seg_front, 'fixes': seg_fixes, 'end': seg_end}
+def seg_how(n):
+    for i in range(n):
+        f = canvas(); caption(f, 'How it works', 'hand-made rules only: geometry, thresholds, clustering, Kalman filter')
+        boxes = [((40, 130), 'VLP16 lidar', 'clusters with retroreflective tape'), ((40, 290), 'Front + back D456 depth', 'standing person shapes'),
+                 ((40, 450), 'Cameras', 'vest colour on the person')]
+        prog = i / max(1, n - 1)
+        for j, ((x, y), a, b) in enumerate(boxes):
+            on = prog > j * .15
+            cv2.rectangle(f, (x, y), (x + 400, y + 110), (70, 70, 80) if on else (40, 40, 45), -1)
+            text(f, (x + 18, y + 20), a, 28, (255, 255, 255) if on else (90, 90, 90)); text(f, (x + 18, y + 64), b, 22, (200, 200, 200) if on else (80, 80, 80), bold=False)
+            if on: cv2.arrowedLine(f, (x + 400, y + 55), (560, 330 if j != 1 else 330), (150, 150, 150), 2, tipLength=.03)
+        for j, ((x, y), a, b, c) in enumerate([((570, 170), 'People tracker', 'every hi-vis worker, own #id', (90, 160, 255)),
+                                               ((570, 400), 'Operator lock', 'handshake, Kalman, stop when unsure', GREEN)]):
+            on = prog > .5 + j * .15
+            cv2.rectangle(f, (x, y), (x + 420, y + 120), c[::-1] if on else (40, 40, 45), 3)
+            text(f, (x + 18, y + 22), a, 30, (255, 255, 255) if on else (90, 90, 90)); text(f, (x + 18, y + 70), b, 22, (210, 210, 210) if on else (80, 80, 80), bold=False)
+        if prog > .8:
+            cv2.arrowedLine(f, (990, 460), (1080, 460), (150, 150, 150), 2, tipLength=.1)
+            cv2.rectangle(f, (1090, 410), (1250, 510), (60, 60, 60), 2); text(f, (1170, 445), 'goal', 26, GREY, anchor='mm'); text(f, (1170, 480), '(Nav2, next)', 20, GREY, bold=False, anchor='mm')
+        yield f
+
+
+MISSION = ('prato-curva-1138', 49.5, 103.0, 50.0, ['zone_x_min=-6', 'zone_x_max=-1.5', 'zone_y_min=-3', 'zone_y_max=3'])
+STATE_COL = {'IDLE': GREY, 'LOCKING': (80, 160, 255), 'FOLLOWING': GREEN, 'FOLLOWING_UNSEEN': (180, 220, 120), 'AMBIGUOUS': ORANGE, 'LOST_HOLD': RED}
+
+
+def mission_data():
+    name, a, b, tl, zone = MISSION; t0 = t0of(name); out = []; done = False
+    for ln in open(f'{HERE}/out/depth/{name}/in_front_back.txt'):
+        if ln[0] == 'S' and not done and float(ln.split()[1]) - t0 >= tl: out.append(f'L {float(ln.split()[1]):.4f}\n'); done = True
+        out.append(ln)
+    r = subprocess.run([EXE] + zone, input=''.join(out), capture_output=True, text=True, check=True)
+    O = [(float(l.split()[0]) - t0, l.split()[1], int(l.split()[2]), float(l.split()[3]), float(l.split()[4])) for l in r.stdout.splitlines()]
+    ev = [(float(l.split(' ', 1)[0]) - t0, l.split(' ', 1)[1]) for l in r.stderr.splitlines()]
+    return O, ev, people(name, 'in_front_back'), poses(name, 'in_front_back')
+
+
+def seg_mission(n):
+    name, a, b, tl, zone = MISSION; O, ev, R, P = MDATA; t0 = t0of(name)
+    OT = np.array([o[0] for o in O]); topics = ['/velodyne_points', '/front_camera/camera/color/image_raw/compressed', '/back_camera/camera/color/image_raw/compressed']
+    last = {}; rd = reader(bag(name), topics, t0 + a - 0.3); pend = None; trail = []
+    zx = [float(z.split('=')[1]) for z in zone]
+    for i in range(n):
+        t = a + (b - a) * i / n
+        while True:  # stream the bag up to t
+            if pend is None:
+                try: pend = next(rd)
+                except StopIteration: break
+            tp, m, _ = pend
+            if stamp(m) - t0 > t: break
+            last[tp] = m; pend = None
+        k = int(np.abs(OT - t).argmin()); _, st, lid, ox, oy = O[k]
+        pk = int(np.abs(P[:, 0] - t).argmin()); _, X, Y, Wy = P[pk]; cw, sw = np.cos(Wy), np.sin(Wy)
+        def base(x, y): dx, dy = x - X, y - Y; return cw * dx + sw * dy, -sw * dx + cw * dy
+        if st.startswith('FOLLOWING') and np.isfinite(ox): trail.append((ox, oy))
+        if st in ('IDLE', 'LOCKING'): trail = []
+        f = canvas(); size, half = 640, 12.0; td = np.full((size, size, 3), 16, np.uint8); s = size / (2 * half); c = size // 2
+        def px(x, y): return int(c - y * s), int(c - x * s)
+        for rr in (5, 10): cv2.circle(td, (c, c), int(rr * s), (50, 50, 50), 1)
+        text(td, (px(5, 0)[0] + 4, px(5, 0)[1]), '5 m', 18, (90, 90, 90), bold=False)
+        m = last.get('/velodyne_points')
+        if m is not None:
+            q = cloud_to_struct(m); x, y, z, it = q['x'] + .03, q['y'] + .029, q['z'] + .6, q['intensity']
+            ok = np.isfinite(x) & (z > -.2) & (z < 2.2) & (np.abs(x) < half) & (np.abs(y) < half)
+            u = (c - y[ok] * s).astype(int); v = (c - x[ok] * s).astype(int); hot = it[ok] > 100
+            td[np.clip(v, 0, size - 1), np.clip(u, 0, size - 1)] = (170, 170, 170)
+            for uu, vv in zip(u[hot], v[hot]): cv2.circle(td, (uu, vv), 2, (60, 60, 255), -1)
+        if st == 'LOCKING':
+            cv2.rectangle(td, px(zx[1], zx[3]), px(zx[0], zx[2]), (255, 160, 80), 2); text(td, (px(zx[0], zx[3])[0], px(zx[0], zx[3])[1] + 6), 'handshake zone', 20, (80, 160, 255))
+        cv2.rectangle(td, px(.45, .35), px(-.45, -.35), (255, 200, 80), -1); cv2.arrowedLine(td, (c, c), (c, c - 30), (255, 200, 80), 2)
+        Q = R[(np.abs(R[:, 0] - t) < .051) & (R[:, 2] == 2) & (R[:, 8] <= .5)]
+        tracks = []
+        for q in Q:
+            bx, by = base(q[4], q[5]); col = {0: (230, 230, 230), 1: (0, 230, 255), 2: (0, 140, 255)}[int(q[3])]
+            isop = np.isfinite(ox) and np.hypot(q[4] - ox, q[5] - oy) < .6 and st != 'IDLE'
+            tracks.append((bx, by, int(q[1]), col, isop))
+            cv2.circle(td, px(bx, by), int(.45 * s), col, 2); text(td, (px(bx, by)[0] + 14, px(bx, by)[1] - 14), f'#{int(q[1])}', 20, col[::-1])
+        if len(trail) > 1:
+            pts = np.array([px(*base(x, y)) for x, y in trail[-200:]]); cv2.polylines(td, [pts], False, GREEN[::-1], 2)
+        if st != 'IDLE' and st != 'LOCKING' and np.isfinite(ox):
+            bx, by = base(ox, oy); cc = STATE_COL.get(st, GREEN)[::-1]
+            cv2.circle(td, px(bx, by), int(.75 * s), cc, 4); text(td, (px(bx, by)[0] - 50, px(bx, by)[1] + 24), 'OPERATOR', 20, cc[::-1])
+        paste(f, td, 10, 70)
+        # cameras with track boxes
+        for j, (cam, topic) in enumerate([('front_camera', topics[1]), ('back_camera', topics[2])]):
+            im = last.get(topic)
+            if im is None: continue
+            ci = image(im)
+            for bx, by, tid, col, isop in tracks:
+                rr = np.hypot(bx, by); ux, uy = -by / rr, bx / rr
+                Pp = np.array([[bx + sg * ux * .35, by + sg * uy * .35, -.43 + zz] for sg in (-1, 1) for zz in (0, 1.85)])
+                uv, okk = project(cam, Pp)
+                if okk.sum() < 3: continue
+                u0, v0 = uv[okk].min(0).astype(int); u1, v1 = uv[okk].max(0).astype(int)
+                cc = GREEN[::-1] if isop else col
+                cv2.rectangle(ci, (u0, v0), (u1, v1), cc, 6 if isop else 3)
+                text(ci, (u0, max(0, v0 - 44)), 'OPERATOR' if isop else f'#{tid}', 40, cc[::-1])
+            ci = fit(ci, 615, 285); paste(f, ci, 660 + (615 - ci.shape[1]) // 2, 100 + j * 315)
+            text(f, (668, 74 + j * 315), ['front camera', 'back camera'][j], 22, GREY, bold=False)
+        # state banner
+        sc = STATE_COL.get(st, GREY); cv2.rectangle(f, (0, 0), (W, 64), (30, 32, 38), -1); cv2.rectangle(f, (0, 0), (8, 64), sc[::-1], -1)
+        reason = [e for e in ev if e[0] <= t + .05]; why = reason[-1][1].split(': ', 1)[-1] if reason else 'waiting for a handshake request'
+        text(f, (24, 12), 'Full mission:', 30); text(f, (240, 12), st.replace('_UNSEEN', ' (unseen: no goal)'), 30, sc)
+        text(f, (620, 20), why, 22, (220, 220, 220), bold=False)
+        text(f, (W - 20, 20), f'curva 11:38  t = {t:5.1f} s  (1x)', 20, GREY, bold=False, anchor='ra')
+        yield f
+
+
+GEN = {'how': seg_how, 'mission': seg_mission, 'title': seg_title, 'wedge': seg_wedge, 'depth': seg_depth, 'track': seg_track, 'front': seg_front, 'fixes': seg_fixes, 'end': seg_end}
 VALS = [('with lidar', float(os.environ.get('V_LIDAR', 28.3)), (90, 160, 255)), ('no lidar', float(os.environ.get('V_NONE', 1.5)), RED),
         ('no lidar + front depth', float(os.environ.get('V_FRONT', 8.7)), GREEN)]
 
 if __name__ == '__main__':
-    audio = []; sr = 22050; vw = cv2.VideoWriter(f'{TMP}/video.mp4', cv2.VideoWriter_fourcc(*'mp4v'), FPS, (W, H)); total = 0
-    for key, s in SEG:
-        a, sr = tts(key, s); dur = len(a) / sr + 0.8; n = int(dur * FPS); total += n / FPS
-        audio.append(np.concatenate([np.zeros(int(.3 * sr), np.int16), a, np.zeros(n * sr // FPS - len(a) - int(.3 * sr), np.int16)]))
+    MDATA = mission_data()
+    sr = 22050; vw = cv2.VideoWriter(f'{TMP}/video.mp4', cv2.VideoWriter_fourcc(*'mp4v'), FPS, (W, H)); track = []; total = 0
+    for key, talk, mind in SEG:
+        if talk == 'EVENTS':
+            talk = [(bt - MISSION[1], s_) for bt, s_ in MISSION_TALK]; mind = MISSION[2] - MISSION[1]
+        clips = []; end = 0.0
+        for j, (off, s_) in enumerate(talk):
+            a_, sr = tts(f'{key}{j}', s_); st_ = max(off, end + 0.3) + (0.3 if j == 0 else 0); clips.append((st_, a_)); end = st_ + len(a_) / sr
+            if st_ > off + 1: print(f'  warning: {key} line {j} starts {st_ - off:.1f} s late')
+        dur = max(mind, end + 0.8); n = int(dur * FPS); buf = np.zeros(n * sr // FPS + sr, np.int16)
+        for st_, a_ in clips: i0 = int(st_ * sr); buf[i0:i0 + len(a_)] = a_[:len(buf) - i0]
+        track.append(buf[:n * sr // FPS]); total += n / FPS
         for fr in GEN[key](n): vw.write(fr)
         print(f'{key}: {n / FPS:.1f} s', flush=True)
     vw.release()
-    w = wave.open(f'{TMP}/audio.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(np.concatenate(audio).tobytes()); w.close()
+    w = wave.open(f'{TMP}/audio.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(np.concatenate(track).tobytes()); w.close()
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{TMP}/video.mp4', '-i', f'{TMP}/audio.wav', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
                     '-crf', '23', '-c:a', 'aac', '-b:a', '128k', '-shortest', OUT], check=True)
     print(f'wrote {OUT}: {total:.1f} s')

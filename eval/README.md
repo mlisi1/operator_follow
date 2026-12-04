@@ -22,7 +22,7 @@
 | `people_eval.py`, `people_missed.py` | All hi-vis people vs labels; orange clothing without a track |
 | `lidar_blind.py` | Directions with no lidar returns |
 | `rear_depth_survey.py <bag> <out> t...` | Back depth in the blind wedge vs lidar; overlay images |
-| `make_video.py <out.mp4>` | Narrated explainer video of the depth-people work (bag footage, piper, ffmpeg) |
+| `make_video.py <out.mp4>` | Narrated video: how it works, blind wedge, a full tracking mission (curva 11:38), summary |
 | `depth_review.py <bag> <cand_bag> <out.jpg> [n] [--cam=front]` | Depth person candidates on that camera's photos |
 | `run_demo.sh 1\|2\|3` | RViz demos |
 
