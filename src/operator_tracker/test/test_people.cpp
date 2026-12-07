@@ -47,3 +47,11 @@ TEST(People, RealTapedSpotOnVanIsNotConfirmed) { EXPECT_EQ(confirmedScans("curva
 TEST(People, SlowTapedWalkerWithoutColourIsConfirmed) { PeopleTracker k;  // e.g. a worker outside the camera view
   for (int i = 1; i < 60; ++i) k.update(.1 * i, {ob(-8 + .03 * i + .1 * std::sin(i * 1.7), 2, true)});
   EXPECT_EQ(conf(k).size(), 1u); }
+// curva-1219 93.8 s: a confirmed orange worker lost tape and colour; his track was pulled onto the yellow-vest
+// operator walking past and re-confirmed on him with the same id. Now a track that loses confirmation gets a new id.
+TEST(People, ReconfirmationAfterCueTimeoutIsANewPerson) { PeopleTracker k; double t = 0; int id = 0;
+  for (int i = 0; i < 30; ++i) k.update(t += .1, {ob(10, 1 + .02 * i, true, 2)});
+  ASSERT_EQ(conf(k).size(), 1u); id = conf(k)[0].id;
+  for (int i = 0; i < 60; ++i) k.update(t += .1, {ob(10, 1.6 + .03 * i, false)});   // no cue for 6 s, walking
+  for (int i = 0; i < 30; ++i) k.update(t += .1, {ob(10, 3.4 + .03 * i, true)});    // someone with tape there
+  ASSERT_EQ(conf(k).size(), 1u); EXPECT_NE(conf(k)[0].id, id); }

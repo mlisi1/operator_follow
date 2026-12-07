@@ -96,14 +96,14 @@ class PeopleTracker {
     k.p += 2 * dt * k.pv + dt * dt * k.v + q * std::pow(dt, 4) / 4; k.pv += dt * k.v + q * dt * dt * dt / 2; k.v += q * dt * dt;
     k.v = std::min(k.v, P_.max_vel_var); k.t = t;
   }
-  void correct(Person& k, const Obs& o, double t) const {
+  void correct(Person& k, const Obs& o, double t) {
     const double S = k.p + r2(o.range), a = k.p / S, b = k.pv / S, ex = o.x - k.x, ey = o.y - k.y;
     k.x += a * ex; k.y += a * ey; k.vx += b * ex; k.vy += b * ey;
     const double sp = std::hypot(k.vx, k.vy); if (sp > P_.max_speed) { k.vx *= P_.max_speed / sp; k.vy *= P_.max_speed / sp; }
     const double pv = k.pv; k.v -= b * pv; k.pv = (1 - a) * pv; k.p = (1 - a) * k.p;
     touch(k, o, t);
   }
-  void touch(Person& k, const Obs& o, double t) const {
+  void touch(Person& k, const Obs& o, double t) {
     if (o.tape || o.color) k.t_cue = t;
     k.t_seen = t; k.range = o.range; ++k.hits; k.shape += o.geometry; k.tape += o.tape; ++k.n_color[o.color];
     // motion: mean of the first 5 observations vs mean of the latest 5. Observed positions only, averaged, so
@@ -115,7 +115,9 @@ class PeopleTracker {
     }
     k.evidence = std::clamp(k.evidence + P_.gain * (o.tape + (o.color > 0)) - (o.tape || o.color ? 0 : P_.loss), 0.0, P_.cap);
     const bool seen_color = k.n_color[1] + k.n_color[2] >= 3;
-    if (k.status == CONFIRMED) { if (t - k.t_cue > P_.cue_timeout) { k.status = CANDIDATE; k.evidence = 0; k.tape = 0; k.n_color[1] = k.n_color[2] = 0; } }
+    // No cue for cue_timeout: we no longer know who this is. New id, so a later confirmation (possibly on a person
+    // who walked past, curva-1219 93.8 s: orange worker -> yellow operator) is a new person, not an id switch.
+    if (k.status == CONFIRMED) { if (t - k.t_cue > P_.cue_timeout) { k.status = CANDIDATE; k.evidence = 0; k.tape = 0; k.n_color[1] = k.n_color[2] = 0; k.id = next_++; } }
     else if (k.evidence >= P_.confirm && k.shape >= P_.min_shape) {
       if (k.tape >= P_.min_tape) k.status = seen_color || k.move >= P_.min_motion ? CONFIRMED : UNSURE;
       else k.status = k.color() == 2 ? UNSURE : CANDIDATE;

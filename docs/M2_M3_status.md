@@ -78,3 +78,18 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   drift onto plain people again (175 s). Several orange suits get no colour class ("?"): backlit or far.
 - Lidar blind wedge moves within the bag: 150-170 deg at 170/240 s, 125-155 deg at 300 s (flag swinging). The old
   back-depth sector (130-175) would have missed part of it; the whole-view sector covers it.
+- **Labels (Michele, 2026-12-07)**, `eval/labels/prato-curva-1219.csv` (no classes in the meta file; from the
+  photos: id 0 yellow-vest operator, id 1 orange suit with leaf blower, id 2 orange vest + shorts, id 3 orange
+  vest + jeans). Recall of confirmed tracks: 0-6 m 139/141, 6-10 m 257/264, 10-15 m 146/168, 15-25 m 4/5;
+  within 10 m 396/405 (98%), all 546/578 (94%). First numbers on data not used for tuning. The labels are not
+  cleaned (no "clean" copy), so they are not optimistic in that way; the photographer was not labelled, so the
+  false track on him is not counted.
+- **Id switch found and fixed**: at 93.8 s the confirmed orange-vest worker (id 2) went 5 s without tape or
+  colour; his track had been pulled onto the yellow-vest operator walking past, lost confirmation, kept its id and
+  re-confirmed on the operator (label 0: tracks 23 -> 1300, the worker's id). Keeping the colour memory did not help
+  (the operator's sunlit vest has no colour, so colourless observations still dragged the track). Fix: a track that
+  loses confirmation gets a new id. Label 0 now: 23 -> 3222 (new id after the 76-105 s gap, no switch). Recall and
+  person-seconds unchanged on all four bags; the old three bags change only in id numbers.
+- Open, for Michele: label 1 at 153.1 and 161.5 s and label 2 at 58.6 s look like other people on the photos
+  (orange vest + jeans = id 3?). With them, track 3477 appears on labels 1 (153 s) and 2 (161 s) and track 1338 on
+  labels 2 (58.6 s) and 3 (70-75 s); likely label ids, possibly a real switch at 153-161 s.
