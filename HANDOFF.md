@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-04, end of session)
+# HANDOFF (2026-12-07)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -8,7 +8,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 |---|---|---|
 | M0 bag survey | done, with corrections | `docs/M0_bag_survey.md` |
 | M1 lidar detector | built; target (90% within 10 m) **not proven** | `docs/M1_status.md` |
-| M2 operator tracker | built; works on parts of all 3 bags; **not finished** | `docs/M2_M3_status.md` |
+| M2 operator tracker | built; works on parts of all 3 bags; **not finished** (people: photo re-check 2026-12-07) | `docs/M2_M3_status.md` |
 | M3 vest colour | built; precision gain **not measured**; IR cue waits for new bags | `docs/M2_M3_status.md` |
 | Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
@@ -30,31 +30,41 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   load they are near-deterministic, not guaranteed.
 - Videos are in `eval/out/video/` (not in git; regenerate with the commands below).
 
+## Done on 2026-12-07
+- Freeze/tag asked again: no answer (Michele: the IR bags do not exist yet). No tag made. Behaviour baseline =
+  `16dc2f7`; commits since then are listed here so a frozen run can be compared.
+- `2dd633e` PeopleParams -> `people.*` in `config/operator_tracker.yaml` (output byte-identical).
+- `074f33b` Photo re-check of all 55 confirmed tracks: 3 false (taped static objects at 13-17 m in curva). Motion
+  now from averaged observations; 52 tracks, strada recall unchanged. Regression tests from real data
+  (`test/data/`). Rejected: range-scaled motion threshold (lost real workers). Details in `docs/M2_M3_status.md`.
+- `fc925da` Strada 92.5 s explained: the operator walked past `max_range` 15 m of a robot that was not following
+  (also 151.7 s). LOST_HOLD reason now gives the last range.
+- `dfc8f08` Back depth uses the whole camera view (flag may move between bags, Michele). No effect where the lidar
+  sees; strada unchanged.
+
 ## Next session
-1. **Ask Michele whether to freeze the parameters and tag the commit** (e.g. `git tag frozen-2026-12-04`) before the
-   new bags arrive. Asked at the end of the session; no answer yet. Reason: every threshold so far was tuned and scored
-   on the same three bags; a frozen run on new bags is the first honest test of generality.
-2. **When the new bags with infrared topics arrive** (Michele will provide them): run M0-style checks first
-   (topics present, emitter on/off alternation, depth quality on alternating frames), then the frozen pipeline
-   unchanged (`run_detector.sh`, `tracker_input.py`, `people_eval.py`, `mission.py`). Ideally with a real handshake in
-   the default zone (1.5-3 m ahead) and 20-30 s with everyone labelled. Then start the IR emitter on/off cue (M3).
-3. Ask Michele to confirm the strada labels at 203.1 and 209.5 s (prato-strada-2.csv, id 1): on the photos the
-   track is on the yellow vest and the label on the photographer beside him. Never edit labels ourselves.
-4. Ask whether the flag was moved. If so, re-run `lidar_blind.py` on new bags and adjust `az_min/az_max`,
-   `min_range`, `near_mask` in `src/depth_person_detector/config/back_depth.yaml`.
-5. Re-check the confirmed tracks on photos (`people_eval.py --sheet`); the 5 s rule came after the last check.
-6. Look at the people markers in RViz (`eval/run_demo.sh 3`; front/back depth nodes are in the demo launch).
-7. Move `PeopleParams` into `config/operator_tracker.yaml` (fixed in `people.hpp`; CLAUDE.md wants parameters).
-8. Reduce changing ids, drift onto lamp posts or the photographer, misses of distant or hidden workers.
-9. Find why the leaf blower's lidar position left the track at strada 92.5 s.
-10. Then M4 (Nav2 goals; combine with curb_test).
+1. **When the new bags with infrared topics arrive**: ask again about freezing/tagging, then M0-style checks
+   (topics present, emitter on/off alternation, depth quality on alternating frames), then the pipeline unchanged
+   (`run_detector.sh`, `tracker_input.py`, `people_eval.py`, `mission.py`), `lidar_blind.py` to see where the
+   wedge is. Ideally a real handshake in the default zone (1.5-3 m ahead) and 20-30 s with everyone labelled.
+   Then start the IR emitter on/off cue (M3).
+2. Track ends drift onto a plain person/object for up to ~4 s while the 5 s cue rule keeps them confirmed (strada
+   #8420 onto the photographer 262-265 s). Idea: shorter cue timeout when a tapeless cluster is near another
+   track. Measure on the photos.
+3. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
+4. Reduce changing ids (the strada vest gets 4 ids in 80 s), misses of distant or hidden workers.
+5. Then M4 (Nav2 goals; combine with curb_test).
 
 ## Open questions for Michele
-- Freeze parameters and tag before testing on the new bags? (asked 2026-12-04)
-- Strada labels at 203.1 / 209.5 s on the photographer? (see Next session 3)
-- Was the flag moved?
-- May the robot restart on shape + vest colour without tape? Today: no. I suggested keeping no. Not answered.
+- Freeze parameters and tag before testing on the new bags? (asked 2026-12-04 and 2026-12-07)
+- May the robot restart on shape + vest colour without tape? (explained 2026-12-07; not answered)
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
+
+## What Michele said on 2026-12-07
+- IR bags: not ready yet.
+- Strada labels at 203.1 / 209.5 s: "I may have mislabeled them" (labels still not edited by us; the clean copy
+  leaves them out).
+- The flag may have moved between one bag and another.
 
 ## What Michele said this session (2026-12-04)
 - Blind wedge = flag/pole. Rear-camera depth work approved.
@@ -109,7 +119,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && colcon build && source install/setup.bash
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
-./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 21, 10 tests
+./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 23, 13 tests
 ./build/depth_person_detector/test_depth_person                                              # 17 tests
 cd eval && python3 -m pytest -q test                                                         # 12 tests
 ./run_demo.sh 1|2|3 [rviz=true] [rate]           # RViz replay (ROS domain 62)
