@@ -85,8 +85,10 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   it on their domains until Michele decides the balance between following and the edge layers. Ask Michele. If
   agreed: use our own ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, never a real cmd_vel. Read
   curb_test's `tools/mppi_replay.sh` and `src/nav2_road_layers/launch/costmaps.launch.py` first.
-- curb_test is moving edges outward by up to ~0.3 m at curbs (curb-foot refinement, 2026-12-07). They will send a
-  new reference run: re-run `eval/m4_eval.py` and `eval/m4_sim.py` on it.
+- curb_test's new edges (curb foot; paint/gutter no longer the edge): M4 checks re-run on the new strada runs,
+  0 violations (`docs/M4_status.md`). New reference runs: `runs/elevation_20261207_{115647_strada_paint,
+  121229_strada_paintb,115136_c1157_paint,115409_c1138_paint,120120_c1219_paint}`. Open for Michele (curb_test):
+  on 11:57 107-131 s the right edge is the far side of a flush footpath, so the corridor would be on the footpath.
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
 
 ## What Michele said on 2026-12-07

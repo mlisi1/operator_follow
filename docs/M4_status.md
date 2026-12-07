@@ -139,8 +139,8 @@ no longer becomes the edge.
   - Exception: in the repeat run, segment 3 (the technician behind, in a junction) has mostly straight-line goals
     (42 of 61 goal steps), with a median of 1.41 m from the edge.
 - Known limit, reported by curb_test (open for Michele): on 11:57, 107-131 s, the right edge is the far side of a
-  flush footpath. The corridor there would put the robot on the footpath. No operator lock covers that stretch.
-  The follow goal trusts the edge, so it inherits this.
+  flush footpath. The corridor there would put the robot on the footpath. Not checked against our locks (no curb_test run
+  of 11:57 has been used for M4). The follow goal trusts the edge, so it inherits this.
 
 ## Not done / next
 
