@@ -22,6 +22,7 @@ Keys    0..9   select id                 c   class of id (yellow / orange / plai
         f      follow: centre the view on the current id      v   auto-advance after a click
         s      snapping on/off      + / -  zoom      h   help on/off      w   save      q   save and quit
 
+Below the top-down view: a reference photo per id (its first clear label), so the ids are easy to tell apart.
 Drawn: points by height above ground, retroreflective points red, grey + = objects the tool can
 snap to, solid circle = label, dashed circle = previous frame's label, small dot = position
 interpolated from labels around (counts as labelled when the gap is <= 1.5 s), dotted x =
@@ -33,6 +34,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 from labels import Labels, CLASSES, odom_to_base
 from camgeom import project
+from label_review import crop
 from label_assist import frame_clusters, predict, suggest, reflective_snap, pick_from_image, has_object, GROUND_Z
 
 COL = plt.cm.tab10.colors
@@ -64,7 +66,9 @@ class Tool:
         self.fig = plt.figure(figsize=(18, 9.5))
         if getattr(self.fig.canvas, 'manager', None) is not None:
             self.fig.canvas.manager.set_window_title(f'label_tool - {self.name}')
-        self.ax = self.fig.add_axes([0.01, 0.14, 0.42, 0.80])
+        self.ax = self.fig.add_axes([0.03, 0.265, 0.40, 0.675])
+        self.axr = self.fig.add_axes([0.01, 0.13, 0.42, 0.09])  # reference photo per id (who is who)
+        self._ref = {}
         self.axi = {'front': self.fig.add_axes([0.44, 0.555, 0.555, 0.40]),
                     'back': self.fig.add_axes([0.44, 0.14, 0.555, 0.40])}
         self.axt = self.fig.add_axes([0.04, 0.025, 0.94, 0.085])
@@ -295,6 +299,7 @@ class Tool:
             axi.set_xlim(0, im.shape[1]); axi.set_ylim(im.shape[0], 0)
             axi.set_title(f'{name} (click on a person to label)', fontsize=9)
         self.draw_timeline(ids)
+        self.draw_refs(ids)
         n_lab = sum(1 for k in range(len(self.S)) if self.label(k, self.pid) is not None)
         self.status.set_text(
             f'{self.name}  frame {i + 1}/{len(self.T)}  t={self.T[i]:6.1f}s | id {self.pid} ({self.cls(self.pid)}) '
@@ -302,6 +307,38 @@ class Tool:
             f'auto-advance {"on" if self.auto_adv else "off"} | {"* unsaved" if self.dirty else "saved"}\n{self.msg}')
         self.status.set_color(COL[self.pid])
         self.fig.canvas.draw_idle()
+
+    def ref_photo(self, pid):
+        """Camera crop of this id from its first visible label that a camera sees (closest within the first ten),
+        kept for the session so the reference does not change while labelling."""
+        if self._ref.get(pid) is not None: return self._ref[pid]
+        fs = {round(float(st), 4): k for k, st in enumerate(self.S)}
+        rows = sorted((st, r) for (st, p), r in self.L.rows.items() if p == pid and r['visible'])
+        cands = []
+        for st, r in rows:
+            k = fs.get(round(float(st), 4))
+            if k is None: continue
+            c = crop(self.img, k, r['x_base'], r['y_base'], 110)
+            if not (c == 60).all(): cands.append((np.hypot(r['x_base'], r['y_base']), self.T[k], c))
+            if len(cands) >= 10: break
+        if not cands: return None
+        rg, t, c = min(cands, key=lambda q: q[0]); c = c.copy()
+        cv2.putText(c, f'{t:.0f}s', (2, 106), 0, .4, (255, 255, 255), 1)
+        self._ref[pid] = c[:, :, ::-1]; return self._ref[pid]
+
+    def draw_refs(self, ids):
+        ax = self.axr; ax.clear(); ax.axis('off')
+        tiles = []
+        for pid in ids:
+            c = self.ref_photo(pid); c = np.full((110, 110, 3), 60, np.uint8) if c is None else c
+            c = c.copy(); col = (np.array(matplotlib.colors.to_rgb(COL[pid])) * 255).astype(np.uint8)
+            c[:6], c[-3:], c[:, :3], c[:, -3:] = col, col, col, col
+            if pid == self.pid: c[:12] = col
+            tiles.append(c)
+        if tiles:
+            ax.imshow(np.hstack(tiles)); ax.set_xlim(0, 110 * max(len(tiles), 8)); ax.set_ylim(110, 0)
+            for j, pid in enumerate(ids): ax.text(110 * j + 4, 24, str(pid), color='white', fontsize=10, weight='bold')
+        ax.set_title('who is who: reference photo per id (first clear label)', fontsize=7, loc='left')
 
     def draw_timeline(self, ids):
         ax = self.axt; ax.clear()
