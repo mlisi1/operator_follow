@@ -120,3 +120,9 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   not resume, and gains nothing there. Needs a real crossing recording.
 - Offline: `tracker_offline resume_min_x=.. resume_by_color=0|1`; `mission.py`/`m2_eval.py` take
   `TRACKER_OFFLINE=<binary>` to compare builds.
+- **Static reflectors in the tracker** (`static_reflector.age` 5 s, `.move` 0.5 m): a taped track that has not moved
+  since it appeared (sign, delineator post, plate) never resumes the lock and is not a rival in the gate. Done in
+  the tracker's GLIM frame; the detector's `static_seconds` (EKF TF, wrong heading in these bags) is still not used.
+  Tests: post beside a lost operator never takes the lock; walking past a taped post does not stop. No change on
+  the three missions (no such event in them). Limit: `max_move` uses filtered positions, so a far sign whose centre
+  wanders > 0.5 m is not flagged (same behaviour as before the rule).

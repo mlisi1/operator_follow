@@ -17,6 +17,9 @@ operator_tracker:
     max_range: 15.0                 # ignore farther clusters [m]
     static_age: 3.0                 # a tapeless track standing this long is clutter [s]
     static_radius: 0.40             # ...if it stays within this [m]
+    static_reflector.age: 5.0       # a taped track that never moved for this long is a sign/post/plate: never resumes the
+                                    # lock, not a rival in the gate (GLIM frame; the operator's own lock is exempt) [s]
+    static_reflector.move: 0.5      # "never moved": max displacement below this [m]
     zone.x_min: 1.5                 # handshake zone in base_link [m]
     zone.x_max: 3.0
     zone.y_min: -1.0

@@ -27,6 +27,7 @@ class OperatorTrackerNode : public rclcpp::Node {
     d("gate_min", P.gate_min); d("gate_max", P.gate_max); d("max_speed", P.max_speed);
     d("merge_dist", P.merge_dist); d("track_forget", P.track_forget); d("max_range", P.max_range);
     d("static_age", P.static_age); d("static_radius", P.static_radius);
+    d("static_reflector.age", P.static_reflector_age); d("static_reflector.move", P.static_reflector_move);
     d("zone.x_min", P.zone_x_min); d("zone.x_max", P.zone_x_max);
     d("zone.y_min", P.zone_y_min); d("zone.y_max", P.zone_y_max);
     d("lock.seconds", P.lock_seconds); d("lock.timeout", P.lock_timeout);

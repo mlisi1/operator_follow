@@ -112,7 +112,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - Sunlit yellow vests look white to the front camera: colour cannot find them; tape or IR must.
 - Flag fringes can colour a yellow vest orange in the back camera (single frames).
 - Front plain shapes are ignored by the tracker now, but still published by the detector.
-- Static-reflector memory uses the EKF and is off in the demos. Sign rejection is untested on bags.
+- Static reflectors: rule in the tracker (GLIM frame, 2026-12-07); tested on synthetic data only. The detector's EKF
+  static memory is unused.
 - No real recording with two hi-vis people crossing. No dusk/night data.
 - Not measured: an operator lock walking through the blind wedge. Live `depth_format: raw` untested.
 - The M0 scripts' image projection still has the fold bug (`camgeom.py` is fixed). M0 colour statistics are suspect.

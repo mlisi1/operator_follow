@@ -146,3 +146,16 @@ TEST(Resume, SameColourNeverResumes) { Sim s; s.color = 1; s.lock(); crossThenPa
 TEST(Resume, ColourlessOtherNeverResumes) {  // sunlit vest: no colour for many scans, could be the operator's colour
   Sim s; s.color = 1; s.lock(); crossThenPart(s, 1, 0); EXPECT_NE(s.k.state(), FOLLOWING); }
 TEST(Resume, OperatorColourUnknownNeverResumes) { Sim s; s.lock(); crossThenPart(s, 0, 2); EXPECT_NE(s.k.state(), FOLLOWING); }
+// Static reflectors (sign, delineator post with tape): never resume the lock, not a rival in the gate.
+TEST(StaticReflector, PostNearLostOperatorNeverResumes) {
+  Sim s; s.lock();
+  for (int i = 0; i < 70; ++i) s.step({Sim::person(2, 0, true), Sim::person(2.2, 1.2, true)});  // post beside him
+  for (int i = 0; i < 15; ++i) s.step({Sim::person(2.2, 1.2, true)});                           // operator gone
+  ASSERT_EQ(s.k.state(), LOST_HOLD);
+  for (int i = 0; i < 60; ++i) s.step({Sim::person(2.2, 1.2, true)});
+  EXPECT_NE(s.k.state(), FOLLOWING); }
+TEST(StaticReflector, WalkingPastAPostDoesNotStop) {
+  Sim s; s.lock();
+  for (int i = 0; i < 60; ++i) s.step({Sim::person(2, 0, true), Sim::person(3.0, 0.45, true)});  // post ahead-left
+  for (int i = 0; i < 30; ++i) { s.step({Sim::person(2 + 0.05 * i, 0, true), Sim::person(3.0, 0.45, true)}); EXPECT_EQ(s.k.state(), FOLLOWING) << i; }
+}

@@ -31,6 +31,9 @@ struct Params {
   // Static clutter (posts, hedge pieces): old, unmoved, tapeless tracks
   double static_age = 3.0;       // [s]
   double static_radius = 0.40;   // [m]
+  // Static reflectors (signs, delineator posts, plates): taped tracks that never moved since first seen
+  double static_reflector_age = 5.0;   // [s]
+  double static_reflector_move = 0.5;  // "never moved": max displacement below this [m]
   // Handshake zone (base_link) and rules
   double zone_x_min = 1.5, zone_x_max = 3.0, zone_y_min = -1.0, zone_y_max = 1.0;  // [m]
   double lock_seconds = 2.0;     // one steady candidate for this long [s]
@@ -99,6 +102,10 @@ class Tracker {
   const Params& params() const { return P_; }
   double resumeProgress() const { return resume_t_ < 0 ? 0 : std::min(1.0, (t_ - resume_t_) / P_.resume_seconds); }
   bool isStatic(const Track& k) const { return k.tape_hits == 0 && t_ - k.t_anchor >= P_.static_age; }
+  // A taped object that has stood still since it first appeared: sign, delineator post, plate. Never the operator
+  // to resume on (the lock itself is exempt: an operator who stops keeps his lock).
+  bool isStaticReflector(const Track& k) const {
+    return k.id != lock_ && k.tape_hits > 0 && t_ - k.t_first >= P_.static_reflector_age && k.max_move < P_.static_reflector_move; }
 
   // Operator trigger (service). Never called automatically.
   bool requestLock(double t) {
@@ -217,13 +224,13 @@ class Tracker {
       // A known standing tapeless object keeps its own cluster, if it is clearly its own.
       bool clutter = false;
       for (const auto& k : T_)
-        if (k.id != lock_ && isStatic(k) && !o.tape && dist(o.x, o.y, k.x, k.y) < 0.25 &&
+        if (k.id != lock_ && (isStatic(k) && !o.tape || isStaticReflector(k)) && dist(o.x, o.y, k.x, k.y) < 0.25 &&
             dist(o.x, o.y, k.x, k.y) + 0.15 < dist(o.x, o.y, L.x, L.y)) clutter = true;
       n += !clutter;
     }
     if (n >= 2) return "two candidates in the gate";
     for (const auto& k : T_) {  // a crossing person hidden behind the operator leaves no second cluster
-      if (k.id == lock_ || isStatic(k) || k.hits < 5 || k.t_seen >= t_ - 0.02) continue;
+      if (k.id == lock_ || isStatic(k) || isStaticReflector(k) || k.hits < 5 || k.t_seen >= t_ - 0.02) continue;
       if (k.tape_hits >= 2 || k.max_move > 0.5)
         if (n == 1 && dist(k.x, k.y, L.x, L.y) < g) return "another person is hidden next to the operator";
     }
@@ -309,6 +316,7 @@ class Tracker {
     for (const auto& k : T_) {
       if (k.id == lock_ || t - k.t_seen > 0.3) continue;
       if (dist(k.x, k.y, hx_, hy_) > P_.reacquire_radius) continue;
+      if (isStaticReflector(k)) continue;  // sign or post: never the operator
       if (k.tape_hits >= 2 && t - k.t_tape < P_.tape_timeout) taped.push_back(&k);
     }
     const Track* m = nullptr; bool wait = false;
@@ -332,7 +340,7 @@ class Tracker {
     if (ok && sig_height_ > 0 && m->n_height >= 3) ok = std::abs(m->height - sig_height_) <= heightTol(m->range);
     if (ok && sig_color_ && domColor(*m) && domColor(*m) != sig_color_) ok = false;
     if (ok) for (const auto& k : T_)  // anybody else who could be the operator?
-      if (k.id != m->id && k.id != lock_ && k.hits >= 3 && t - k.t_seen < 0.5 && !isStatic(k) &&
+      if (k.id != m->id && k.id != lock_ && k.hits >= 3 && t - k.t_seen < 0.5 && !isStatic(k) && !isStaticReflector(k) &&
           dist(k.x, k.y, m->x, m->y) < gate(*m)) ok = false;
     if (!ok || m->id != resume_id_) { resume_id_ = ok ? m->id : -1; resume_t_ = ok ? t : -1; return; }
     if (t - resume_t_ < P_.resume_seconds) return;
