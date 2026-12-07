@@ -30,9 +30,9 @@ int main(int argc, char** argv) {
     for (auto& o : v) { double x, y; int f; std::cin >> x >> y >> o.range >> o.height >> f >> o.color;
       o.x = p.x + std::cos(p.yaw) * x - std::sin(p.yaw) * y; o.y = p.y + std::sin(p.yaw) * x + std::cos(p.yaw) * y;
       o.geometry = f & 1; o.tape = (f & 2) && !(f & 12); o.height_ok = !(f & 112); }  // 64: rear depth, height not comparable with lidar
-    if (people) {  // "t id status color x y range tape age_unseen"
+    if (people) {  // "t id status color x y range tape age_unseen since_cue"
       pt.update(t, v);
-      for (auto& q : pt.people()) if (q.status) printf("%.3f %d %d %d %.3f %.3f %.2f %d %.2f\n", t, q.id, q.status, q.color(), q.x, q.y, q.range, q.tape, t - q.t_seen);
+      for (auto& q : pt.people()) if (q.status) printf("%.3f %d %d %d %.3f %.3f %.2f %d %.2f %.2f\n", t, q.id, q.status, q.color(), q.x, q.y, q.range, q.tape, t - q.t_seen, t - q.t_cue);
       continue;
     }
     k.update(t, p, v);

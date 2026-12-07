@@ -68,7 +68,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 2. Ask Michele about curva-1219 labels: id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange
    vest + jeans = id 3?); and classes for the 4 ids (meta file has none). Never edit labels ourselves.
 3. Photographer false track (curva-1219 70-75 s, tape-only) and track-end drift onto plain people (strada 262 s,
-   curva-1219 175 s).
+   curva-1219 175 s). An early unconfirm after 2.5 s seen without a cue was tried and rejected: it splits still
+   workers. See the end of `docs/M2_M3_status.md`. An idea not tried yet: detect a drift from the track moving away
+   from where its last tape was seen.
 4. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks, then the
    pipeline, then the IR emitter on/off cue (M3). Strip new bags with curb_test's `tools/filter_bag.py` +
    `essential_topics.txt` plus our metadata topics (list: `bags/prato-curva-1219_2026-09-24_essential.topics.txt`),
@@ -79,6 +81,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    "Not done / next" section of `docs/M4_status.md`.
 
 ## Open questions for Michele
+- M4 inside Nav2 (a replay with curb_test's costmaps and the follow-point tree): curb_test will not set it up or OK
+  it on their domains until Michele decides the balance between following and the edge layers. Ask Michele. If
+  agreed: use our own ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, never a real cmd_vel. Read
+  curb_test's `tools/mppi_replay.sh` and `src/nav2_road_layers/launch/costmaps.launch.py` first.
+- curb_test is moving edges outward by up to ~0.3 m at curbs (curb-foot refinement, 2026-12-07). They will send a
+  new reference run: re-run `eval/m4_eval.py` and `eval/m4_sim.py` on it.
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
 
 ## What Michele said on 2026-12-07
@@ -110,6 +118,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - Orange vs yellow is not a priority (Michele); colour safety rules stay as they are.
 
 ## Tried and rejected
+- Early unconfirm of people after 25 observations within 10 m with no cue (drift fix): it split still workers
+  whose tape was hidden for 4.4 s (2026-12-07).
 - "Pale yellow" HSV rule for sunlit vests: the vest is near white (S ~20); the rule made orange vests ambiguous.
 - "Depth supplies the shape" for lidar clusters that fail the shape test: only ~15 cases per bag, not worth it.
 - Fixed torso box for colour: camera aim was about 1 degree off, so it missed yellow vests. Now the largest patch.

@@ -130,3 +130,14 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   a clear vest colour (4:1, 5+ samples) and a person's height (top and bottom seen). Posts (no colour) and orange
   barriers (~1 m) are still refused (tests). curva-1219, technician standing still, request at 1.0 s: before, timed
   out; now locked at 3.0 s (the 2 s minimum), error median 0.02 m. Strada mission unchanged.
+- **Track-end drift, tried and rejected (2026-12-07).** `tracker_offline people` now prints `since_cue` (seconds
+  since the last tape or colour).
+  - Measured on labels: within 10 m, labelled workers went at most 1.7 s without a cue while seen. Beyond 10 m they
+    went up to 4.9 s.
+  - Rule tried: unconfirm (new id) after 25 consecutive observations within 10 m with neither tape nor colour.
+  - Recall did not change on any bag. Two drift tracks got shorter: the curva-1219 photographer (74.7 -> 72.2 s)
+    and the worker track pulled onto the operator (96.5 -> 94.0 s). Strada 262 s was not reached.
+  - It also split two real orange workers who stood still without visible tape for 4.4 s at 8.3 m (curva-1219
+    139 s; tape before and after at the same spot) and at about 9 m (curva 11:38, 113 s).
+  - Counting observed scans cannot tell a still worker who turned away from a drift, so the rule was reverted.
+    Splitting real people is worse than 2.5 s of drift on the people display, which never chooses whom to follow.
