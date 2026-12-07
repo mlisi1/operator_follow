@@ -48,6 +48,10 @@ struct Params {
   double drop_lock = 10.0;       // stopped for this long: new handshake needed [s]
   double resume_seconds = 1.0;   // one clear match for this long before resuming [s]
   double reacquire_radius = 1.5; // search radius after losing the track [m]
+  double resume_min_x = 0.0;     // resume only on a candidate this far ahead in base_link: the operator walks in front;
+                                 // a person behind (safety technician) never takes the lock without a handshake [m]
+  bool resume_by_color = true;   // two+ taped people near: resume on the one in the operator's colour if colours separate them
+  int color_mature_hits = 20;    // a taped track still without a clear colour after this many scans: cannot tell, handshake
   double height_tol = 0.30;      // signature height tolerance, plus ring spacing at range [m]
   double ring_spacing = 0.035;   // [rad]
   int height_bad_scans = 5;      // consecutive wrong heights before AMBIGUOUS
@@ -295,18 +299,36 @@ class Tracker {
     go(t, FOLLOWING, "handshake complete");
   }
 
-  // Resume only on one tape-wearing, height-matching person near the last sure position.
-  // If two tape-wearing people were there, the lidar cannot tell them apart: no automatic resume.
+  // Resume only on one tape-wearing, height-matching person in front of the robot near the last sure position.
+  // Two or more tape-wearing people there: the lidar cannot tell them apart. Resume only if the vest colour does
+  // (resume_by_color): the candidate clearly in the operator's colour, every other taped person clearly in another.
+  // Same colour, or a colour still unknown on a mature track: no automatic resume (new handshake).
   void resume(double t) {
-    int tape = 0; const Track* m = nullptr;
+    std::vector<const Track*> taped;
+    const double c = std::cos(robot_.yaw), s = std::sin(robot_.yaw);
     for (const auto& k : T_) {
       if (k.id == lock_ || t - k.t_seen > 0.3) continue;
       if (dist(k.x, k.y, hx_, hy_) > P_.reacquire_radius) continue;
-      if (k.tape_hits >= 2 && t - k.t_tape < P_.tape_timeout) { ++tape; m = &k; }
+      if (k.tape_hits >= 2 && t - k.t_tape < P_.tape_timeout) taped.push_back(&k);
     }
-    if (tape >= 2) two_tape_ = true;
+    const Track* m = nullptr; bool wait = false;
+    if (taped.size() == 1) m = taped[0];
+    else if (taped.size() >= 2) {
+      bool same = !(P_.resume_by_color && sig_color_);
+      for (const Track* k : taped) {
+        const int dc = domColor(*k);
+        if (dc == sig_color_) { if (m) same = true; m = k; }
+        else if (dc == 0) { if (k->hits >= P_.color_mature_hits) same = true; else wait = true; }
+      }
+      if (same) two_tape_ = true;
+      if (!m) wait = true;
+    }
     if (two_tape_) { resume_t_ = -1; reason_ = "two people with tape: new handshake needed"; return; }
-    bool ok = tape == 1 && m->hits >= 5;
+    bool ok = m && !wait && m->hits >= 5;
+    if (ok) {  // in front of the robot
+      const double dx = m->x - robot_.x, dy = m->y - robot_.y;
+      if (c * dx + s * dy < P_.resume_min_x) { ok = false; reason_ = "candidate behind the robot: no resume"; }
+    }
     if (ok && sig_height_ > 0 && m->n_height >= 3) ok = std::abs(m->height - sig_height_) <= heightTol(m->range);
     if (ok && sig_color_ && domColor(*m) && domColor(*m) != sig_color_) ok = false;
     if (ok) for (const auto& k : T_)  // anybody else who could be the operator?
@@ -317,7 +339,7 @@ class Tracker {
     const int old = lock_; lock_ = m->id;
     T_.erase(std::remove_if(T_.begin(), T_.end(), [&](const Track& k) { return k.id == old; }), T_.end());
     for (auto& k : T_) k.bad_height = k.bad_color = 0;
-    go(t, FOLLOWING, "one clear match with tape");
+    go(t, FOLLOWING, taped.size() >= 2 ? "one clear match with tape and the operator's colour" : "one clear match with tape");
   }
 
   Params P_;

@@ -14,7 +14,7 @@ for ln in open(inp):
         t = float(ln.split()[1])-off; ok = t <= until
         if t >= tl and not done: out.append(f'L {t+off:.4f}\n'); done = True
     if ok: out.append(ln)
-import os; exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../install/operator_tracker/lib/operator_tracker/tracker_offline')
+import os; exe = os.environ.get('TRACKER_OFFLINE', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../install/operator_tracker/lib/operator_tracker/tracker_offline'))  # env: compare builds
 r = subprocess.run([exe]+rest, input=''.join(out), capture_output=True, text=True)
 for l in r.stderr.splitlines():
     a, b = l.split(' ', 1); print(f'  {float(a)-off:7.1f} {b}')

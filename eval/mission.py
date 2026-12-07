@@ -5,7 +5,8 @@ usage: mission.py <bag_name> <in.txt> <out_prefix> t:x0,x1,y0,y1 [t:...] [R:t]  
 out: <out_prefix>.states ("t_rel state id x y"), <out_prefix>.events ("t_rel transition")."""
 import sys, subprocess, numpy as np
 from rosbag2_py import Info
-EXE = __file__.rsplit('/', 1)[0] + '/../install/operator_tracker/lib/operator_tracker/tracker_offline'
+import os
+EXE = os.environ.get('TRACKER_OFFLINE', __file__.rsplit('/', 1)[0] + '/../install/operator_tracker/lib/operator_tracker/tracker_offline')  # env: compare builds
 
 
 def run(name, inp, reqs):

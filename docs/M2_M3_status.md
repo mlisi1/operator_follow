@@ -105,3 +105,18 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   the label positions at 35.56-37.07 s have no lidar points at all (0 within 0.4 m), while the track's positions
   have 27-54 points and agree with the labels before (35.06 s) and after (37.58 s). Photo/lidar mismatch in the
   labels (Michele: labels are approximate), not a tracker error. No id switch of the lock. Static-reflector memory is off in these runs.
+
+## Resume rules for the real use case (2026-12-07)
+- **Front only** (`resume.min_x` 0 m): after AMBIGUOUS / LOST_HOLD the lock resumes only on a candidate ahead of the
+  robot. The operator walks in front; a hi-vis person behind (safety technician) needs a new handshake. Effect on the
+  bags: strada mission (operators ahead) unchanged; the locks on people *behind* the robot (curva 11:38 mission,
+  curva-1219 technician) no longer resume (11:38: FOLLOWING 35.0 -> 28.4 s; 1219: 37.7 -> 28.2 s). Intended.
+- **Colour separates two taped people** (`resume.by_color`): two+ taped people near the last position used to mean
+  "new handshake" for good. Now the lock resumes on the one clearly in the operator's colour (4:1 majority, 5+
+  colour samples) when every other taped person there is clearly another colour, after the usual separation and
+  1 s. Same colour, or still colourless after `resume.color_mature_hits` (20) scans: handshake, as before. Tests
+  cover crossing with different / same / unknown colours. **Not shown on real data**: in curva-1219 69-80 s the two
+  stay within 0.8 m and their tracks split and mix colours (16 yellow / 12 orange on one track): it correctly does
+  not resume, and gains nothing there. Needs a real crossing recording.
+- Offline: `tracker_offline resume_min_x=.. resume_by_color=0|1`; `mission.py`/`m2_eval.py` take
+  `TRACKER_OFFLINE=<binary>` to compare builds.

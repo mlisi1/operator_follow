@@ -116,3 +116,33 @@ TEST(Lost, WalkingPastMaxRangeSaysSo) {
 TEST(Lost, VanishingCloseDoesNotBlameRange) {
   Sim s; s.lock(); for (int i = 0; i < 20; ++i) s.step({});
   EXPECT_EQ(s.k.state(), LOST_HOLD); EXPECT_EQ(s.k.reason().find("near max_range"), std::string::npos) << s.k.reason(); }
+// The operator walks in front; a hi-vis person behind the robot (safety technician) never takes the lock.
+TEST(Resume, CandidateBehindTheRobotIsRefused) {
+  Sim s; s.lock();
+  for (int i = 0; i < 20; ++i) s.step({Sim::person(2 - 0.07 * i, 0.05 * i, true)});  // operator walks to beside the robot
+  for (int i = 0; i < 15; ++i) s.step({});                                       // lost
+  ASSERT_EQ(s.k.state(), LOST_HOLD);
+  for (int i = 0; i < 40; ++i) s.step({Sim::person(-0.4, 1.0, true)});          // taped person just behind
+  EXPECT_EQ(s.k.state(), LOST_HOLD); }
+TEST(Resume, SameCandidateInFrontResumes) {
+  Sim s; s.lock();
+  for (int i = 0; i < 20; ++i) s.step({Sim::person(2 - 0.07 * i, 0.05 * i, true)});
+  for (int i = 0; i < 15; ++i) s.step({});
+  for (int i = 0; i < 40; ++i) s.step({Sim::person(0.9, 1.0, true)});
+  EXPECT_EQ(s.k.state(), FOLLOWING); }
+// curva-1219 69-80 s: the yellow operator and an orange worker with tape met, then parted. Before: never resumed.
+// A taped worker crosses through the operator, then stands 1.6 m away.
+static void crossThenPart(Sim& s, int opc, int other) {
+  bool stopped = false;
+  for (int i = 0; i < 46; ++i) { s.step({Sim::person(2, 0, true, 1.75, opc), Sim::person(2, -3 + 0.1 * i, true, 1.75, other)}); stopped |= s.k.state() == AMBIGUOUS; }
+  EXPECT_TRUE(stopped);
+  for (int i = 0; i < 40; ++i) s.step({Sim::person(2, 0, true, 1.75, opc), Sim::person(2, 1.6, true, 1.75, other)});
+}
+TEST(Resume, ColourTellsTwoTapedPeopleApart) {
+  Sim s; s.color = 1; s.lock(); ASSERT_EQ(s.k.signatureColor(), 1);
+  crossThenPart(s, 1, 2);
+  ASSERT_EQ(s.k.state(), FOLLOWING); EXPECT_NEAR(s.k.locked()->y, 0, .3); }
+TEST(Resume, SameColourNeverResumes) { Sim s; s.color = 1; s.lock(); crossThenPart(s, 1, 1); EXPECT_NE(s.k.state(), FOLLOWING); }
+TEST(Resume, ColourlessOtherNeverResumes) {  // sunlit vest: no colour for many scans, could be the operator's colour
+  Sim s; s.color = 1; s.lock(); crossThenPart(s, 1, 0); EXPECT_NE(s.k.state(), FOLLOWING); }
+TEST(Resume, OperatorColourUnknownNeverResumes) { Sim s; s.lock(); crossThenPart(s, 0, 2); EXPECT_NE(s.k.state(), FOLLOWING); }

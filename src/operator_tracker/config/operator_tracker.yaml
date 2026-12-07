@@ -43,6 +43,11 @@ operator_tracker:
     drop_lock: 10.0                 # stopped for this long: new handshake [s]
     resume_seconds: 1.0             # one clear match for this long before resuming [s]
     reacquire_radius: 1.5           # search radius around the last sure position [m]
+    resume.min_x: 0.0               # resume only on a candidate this far ahead (base_link x): the operator walks in front,
+                                    # a person behind (safety technician) never takes the lock without a handshake [m]
+    resume.by_color: true           # two+ taped people near: resume on the one clearly in the operator's colour if every
+                                    # other one is clearly another colour (same/unknown colour: new handshake)
+    resume.color_mature_hits: 20    # a taped track still colourless after this many scans: cannot tell, new handshake
     height_tol: 0.30                # height difference allowed, plus ring_spacing * range [m]
     ring_spacing: 0.035             # VLP16 ring spacing [rad]
     height_bad_scans: 5             # wrong heights in a row before stopping
