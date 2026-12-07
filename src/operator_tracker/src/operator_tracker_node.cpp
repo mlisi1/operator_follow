@@ -32,6 +32,7 @@ class OperatorTrackerNode : public rclcpp::Node {
     d("zone.y_min", P.zone_y_min); d("zone.y_max", P.zone_y_max);
     d("lock.seconds", P.lock_seconds); d("lock.timeout", P.lock_timeout);
     i("lock.min_tape", P.lock_min_tape); d("lock.min_motion", P.lock_min_motion);
+    P.lock_still_ok = declare_parameter("lock.still_ok", P.lock_still_ok); d("lock.still_h_min", P.lock_still_h_min); d("lock.still_h_max", P.lock_still_h_max);
     d("tape_timeout", P.tape_timeout); d("color_only_max", P.color_only_max); i("color_bad_scans", P.color_bad_scans); d("lost_stop", P.lost_stop); d("goal_max_unseen", P.goal_max_unseen); d("coast_after", P.coast_after); d("coast_tau", P.coast_tau); d("drop_lock", P.drop_lock);
     d("resume_seconds", P.resume_seconds); d("reacquire_radius", P.reacquire_radius);
     d("resume.min_x", P.resume_min_x); P.resume_by_color = declare_parameter("resume.by_color", P.resume_by_color); i("resume.color_mature_hits", P.color_mature_hits);

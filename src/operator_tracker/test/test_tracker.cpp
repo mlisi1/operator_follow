@@ -159,3 +159,13 @@ TEST(StaticReflector, WalkingPastAPostDoesNotStop) {
   for (int i = 0; i < 60; ++i) s.step({Sim::person(2, 0, true), Sim::person(3.0, 0.45, true)});  // post ahead-left
   for (int i = 0; i < 30; ++i) { s.step({Sim::person(2 + 0.05 * i, 0, true), Sim::person(3.0, 0.45, true)}); EXPECT_EQ(s.k.state(), FOLLOWING) << i; }
 }
+// Handshake on an operator who waits standing still: tape + clear vest colour + person height. Posts still rejected.
+TEST(Lock, StandingOperatorWithVestLocks) {
+  Sim s; s.k.requestLock(0.05); for (int i = 0; i < 60; ++i) s.step({Sim::person(2, 0, true, 1.75, 2)});
+  EXPECT_EQ(s.k.state(), FOLLOWING); }
+TEST(Lock, StandingWithoutColourIsAPost) {
+  Sim s; s.k.requestLock(0.05); for (int i = 0; i < 60; ++i) s.step({Sim::person(2, 0, true, 1.75, 0)});
+  EXPECT_EQ(s.k.state(), LOCKING); }
+TEST(Lock, StandingOrangeBarrierIsNotAPerson) {  // road-works barrier: orange, tape, ~1 m high
+  Sim s; s.k.requestLock(0.05); for (int i = 0; i < 60; ++i) s.step({Sim::person(2, 0, true, 1.0, 2)});
+  EXPECT_EQ(s.k.state(), LOCKING); }

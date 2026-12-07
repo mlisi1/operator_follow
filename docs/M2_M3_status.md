@@ -126,3 +126,7 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   Tests: post beside a lost operator never takes the lock; walking past a taped post does not stop. No change on
   the three missions (no such event in them). Limit: `max_move` uses filtered positions, so a far sign whose centre
   wanders > 0.5 m is not flagged (same behaviour as before the rule).
+- **Standing handshake** (`lock.still_ok`, height 1.4-2.1 m): a candidate that never moved may lock if it has tape,
+  a clear vest colour (4:1, 5+ samples) and a person's height (top and bottom seen). Posts (no colour) and orange
+  barriers (~1 m) are still refused (tests). curva-1219, technician standing still, request at 1.0 s: before, timed
+  out; now locked at 3.0 s (the 2 s minimum), error median 0.02 m. Strada mission unchanged.

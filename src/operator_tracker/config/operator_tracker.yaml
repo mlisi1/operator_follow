@@ -28,6 +28,9 @@ operator_tracker:
     lock.timeout: 15.0              # give up [s]
     lock.min_tape: 5                # scans with tape during the handshake
     lock.min_motion: 0.5            # must have moved this far before (rejects posts) [m]
+    lock.still_ok: true             # ...or standing still, if it has a clear vest colour and a person's height
+    lock.still_h_min: 1.4           # person height for a standing handshake [m]
+    lock.still_h_max: 2.1           # [m]
     tape_timeout: 2.0               # no tape for this long: stop [s]
     use_color: true                 # vest colour may stand in for tape on an existing lock
     color_wait: 0.30                # wait this long for colours [s]

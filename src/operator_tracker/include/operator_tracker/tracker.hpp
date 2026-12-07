@@ -39,7 +39,9 @@ struct Params {
   double lock_seconds = 2.0;     // one steady candidate for this long [s]
   double lock_timeout = 15.0;    // give up [s]
   int lock_min_tape = 5;         // scans with tape on the track during the handshake
-  double lock_min_motion = 0.5;  // the track must have moved this far since first seen (rejects posts) [m]
+  double lock_min_motion = 0.5;  // the track must have moved this far since first seen (rejects posts) [m]...
+  bool lock_still_ok = true;     // ...unless it has a clear vest colour and a person's height (an operator waiting)
+  double lock_still_h_min = 1.4, lock_still_h_max = 2.1;  // person height for a standing handshake [m]
   // Following
   double tape_timeout = 2.0;     // no tape for this long: not sure it is still the operator [s]
   double color_only_max = 15.0;  // colour may stand in for tape at most this long [s]
@@ -299,7 +301,12 @@ class Tracker {
       return;
     }
     if (t - cand_t_ < P_.lock_seconds) return;
-    if (z->tape_hits - cand_tape_ < P_.lock_min_tape || z->max_move < P_.lock_min_motion) return;
+    if (z->tape_hits - cand_tape_ < P_.lock_min_tape) return;
+    if (z->max_move < P_.lock_min_motion) {  // standing still: a post unless vest colour and person height say otherwise
+      const bool person = P_.lock_still_ok && domColor(*z) && z->n_height >= 5 &&
+                          z->height >= P_.lock_still_h_min && z->height <= P_.lock_still_h_max;
+      if (!person) return;
+    }
     lock_ = z->id; sig_height_ = z->n_height >= 5 ? z->height : -1;
     sig_color_ = domColor(*z);
     for (auto& k : T_) k.bad_height = k.bad_color = 0;
