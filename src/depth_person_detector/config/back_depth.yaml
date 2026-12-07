@@ -10,8 +10,8 @@ back_depth:
     max_image_dt: 0.05         # largest colour - depth stamp difference [s]
     max_wait: 0.15             # wait this long for the colour image [s]
     step: 4                    # use every 4th pixel in both directions
-    az_min: 130.0              # sector, base_link azimuth, 0 ahead, 90 left [deg]; the wedge is ~140-170
-    az_max: 175.0
+    az_min: 110.0              # whole back field of view (beyond the camera +-45 deg): the flag, and so the lidar blind wedge, may move between bags [deg]
+    az_max: 250.0
     min_range: 1.0             # [m]; the hanging flag is at ~0.7-0.8 m
     max_range: 8.0             # [m]; D456 depth noise grows with range squared
     ground_z: -0.40            # expected ground in base_link [m]; refined each frame from depth

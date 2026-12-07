@@ -85,4 +85,9 @@ give no cue: at worst a fail-safe stop, the same as plain lidar clusters.
 - Not measured on the operator lock: there are no labels for curva 11:38 and no lock that walks through the wedge.
 - The live node does not wait for rear-depth frames; a late frame is simply not merged into that scan.
 - Live robot: the D456 normally publishes raw depth (`depth_format: raw`). Only the bag format was tested.
-- The sector is fixed (130-175 deg). If the flag is moved, the wedge moves: re-run `eval/lidar_blind.py` on new bags.
+- Back sector widened to the whole camera view (110-250 deg, was 130-175) on 2026-12-07: Michele says the flag may
+  move between bags, so the wedge may be anywhere behind. Re-run on all three bags: back depth people added
+  48/37/103 (strada/curva/11:38; were 43/33/107); the extra ones fall on lidar people and are dropped as duplicates
+  (201/60/50, were 89/26/31). Strada recall, confirmed tracks and the strada mission are unchanged; curva -0.8 and
+  curva 11:38 -0.8 person-seconds (one 0.5 s yellow track at 42 s gone; replays are not exactly deterministic).
+  `near_mask` (flag colour) still applies to the whole view. `eval/lidar_blind.py` still shows where the wedge is.
