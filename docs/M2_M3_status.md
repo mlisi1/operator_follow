@@ -93,6 +93,9 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
 - Open, for Michele: label 1 at 153.1 and 161.5 s and label 2 at 58.6 s look like other people on the photos
   (orange vest + jeans = id 3?). With them, track 3477 appears on labels 1 (153 s) and 2 (161 s) and track 1338 on
   labels 2 (58.6 s) and 3 (70-75 s); likely label ids, possibly a real switch at 153-161 s.
+- **Not the use case (Michele, 2026-12-07):** in these bags the robot drove autonomously and the yellow-vest person
+  behind it is the *safety technician*. In real use the robot follows an operator walking in front of it, with a
+  technician likely behind. The lock below, on the technician, is a stress test of the tracker only.
 - **Operator lock on curva-1219** (`m2_eval.py ... 0 20.0 zone_x_min=-5.5 zone_x_max=-4.0 zone_y_min=-1 zone_y_max=1`;
   the operator stays behind the robot all bag, so a rear zone). A request at 1.0 s timed out: he stood still and
   the handshake needs 0.5 m of motion. Request at 20 s: lock 28.1 s, FOLLOWING 37.7 s, short stop 58.7-59.8 s

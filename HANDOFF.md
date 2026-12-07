@@ -51,6 +51,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   data: see `docs/M2_M3_status.md` (end). Detections in `eval/out/depth/prato-curva-1219/`, cache in `eval/out/labels/`.
 
 ## Next session
+0. **Use case (Michele, 2026-12-07):** the robot follows an operator walking IN FRONT; in the bags the hi-vis
+   person behind the robot is a safety technician. Front handshake zone stays; locks on the technician are only a
+   stress test. Real-scenario recordings are needed (ask Michele).
 1. **Lock drifted onto a road-sign pole** for ~1.5 s while FOLLOWING (curva-1219 35.6-37.1 s, operator walking past
    it). Fix before M4: static-reflector memory (needs GLIM instead of the EKF), or refuse an association that
    jumps onto a static tape object. Check with `m2_eval.py` (command in `docs/M2_M3_status.md`).
