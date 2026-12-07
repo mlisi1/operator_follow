@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """All-hi-vis tracking vs labels. usage: people_eval.py <in.txt> <cache.npz> [labels.csv...] [--sheet out.jpg]
-Recall: labelled hi-vis people with a CONFIRMED track within 0.8 m, seen in the last 0.5 s. Tracks matching no
+Recall: labelled hi-vis people with a CONFIRMED track within 0.8 m, seen in the last 0.5 s. Missed labels with no lidar
+points under them (photo/lidar mismatch) are left out and listed. Tracks matching no
 label are listed, not called false: not everyone was labelled."""
 import sys, os, subprocess, numpy as np
-from labels import Labels
+from labels import Labels, lidar_support
 a = sys.argv[1:]; sheet = None; opts = [v for v in a if '=' in v]; a = [v for v in a if '=' not in v]
 if '--sheet' in a: i = a.index('--sheet'); sheet = a[i+1]; del a[i:i+2]
 exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../install/operator_tracker/lib/operator_tracker/tracker_offline')
@@ -13,15 +14,18 @@ d = {k: z[k] for k in ('t', 'stamp', 'pose', 'front', 'back')}; off = d['stamp']
 C = R[(R[:, 2] == 2) & (R[:, 8] <= .5)]; ids = np.unique(C[:, 1]); print('confirmed tracks', len(ids), '| person-seconds', round(len(C)*.1, 1), '| unsure-only tracks', len(set(R[R[:,2]==1,1])-set(ids)))
 BIN = ((0, 6), (6, 10), (10, 15), (15, 25)); used = set()
 for fn in a[2:]:
-    L = Labels.load(fn); H = {}; seq = {}
+    L = Labels.load(fn); H = {}; seq = {}; nolid = []
     for (s, p), q in sorted(L.rows.items()):
         if not q['visible']: continue
         cl = L.meta['ids'].get(str(p), {}).get('class', '?'); rg = np.hypot(q['x_base'], q['y_base'])
         if rg >= BIN[-1][1]: continue  # beyond the last range bin
         k = C[np.abs(C[:, 0]-s) < .06]; D = np.hypot(k[:, 4]-q['x_odom'], k[:, 5]-q['y_odom']) if len(k) else np.array([9])
-        ok = D.min() < .8; H.setdefault((cl, [b for b in BIN if b[0] <= rg < b[1]][0]), []).append(ok)
+        ok = D.min() < .8
+        if not ok and (lidar_support(z, s, q['x_odom'], q['y_odom']) or 0) < 5: nolid.append(round(s-off, 1)); continue
+        H.setdefault((cl, [b for b in BIN if b[0] <= rg < b[1]][0]), []).append(ok)
         if ok: j = int(k[D.argmin(), 1]); used.add(j); seq.setdefault(p, []).append(j)
     for k in sorted(H): print(f'  {os.path.basename(fn)[:24]:24s} {k[0]:6s} {k[1][0]:2d}-{k[1][1]:2d} m recall {np.mean(H[k]):.2f} ({sum(H[k])}/{len(H[k])})')
+    if nolid: print(f'   missed labels left out, no lidar points under them (photo/lidar mismatch): {len(nolid)} {nolid[:12]}')
     for p, q in seq.items(): print('   label', p, 'track ids', [v for i, v in enumerate(q) if i == 0 or q[i-1] != v])
 for j in ids:
     q = C[C[:, 1] == j]

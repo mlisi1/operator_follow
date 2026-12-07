@@ -101,3 +101,14 @@ class Labels:
                 w = (t - S[i - 1]) / (S[i] - S[i - 1])
                 out[k] = X[i - 1] + w * (X[i] - X[i - 1]), Y[i - 1] + w * (Y[i] - Y[i - 1])
         return out
+
+
+def lidar_support(cache, stamp, xo, yo, radius=0.4):
+    """Lidar points (cache frame at this stamp) within radius of an odom position, or None without a frame.
+    Labels are clicked on photos and lidar; where they disagree a label can sit on empty ground. Such labels say
+    nothing about the tracker and are reported apart (Michele, 2026-12-07: labels are approximate)."""
+    i = int(np.abs(cache['stamp'] - stamp).argmin())
+    if abs(cache['stamp'][i] - stamp) > 0.06: return None
+    x, y, yaw = cache['pose'][i][:3]; p = cache['pts'][i]
+    ox = x + np.cos(yaw) * p[:, 0] - np.sin(yaw) * p[:, 1]; oy = y + np.sin(yaw) * p[:, 0] + np.cos(yaw) * p[:, 1]
+    return int((np.hypot(ox - xo, oy - yo) < radius).sum())
