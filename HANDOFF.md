@@ -69,8 +69,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    vest + jeans = id 3?); and classes for the 4 ids (meta file has none). Never edit labels ourselves.
 3. Photographer false track (curva-1219 70-75 s, tape-only) and track-end drift onto plain people (strada 262 s,
    curva-1219 175 s). An early unconfirm after 2.5 s seen without a cue was tried and rejected: it splits still
-   workers. See the end of `docs/M2_M3_status.md`. An idea not tried yet: detect a drift from the track moving away
-   from where its last tape was seen.
+   workers. See the end of `docs/M2_M3_status.md`. Displacement from the last tape position was measured too: it trims only strada 262 s and
+   may hit real walkers; not built.
 4. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks, then the
    pipeline, then the IR emitter on/off cue (M3). Strip new bags with curb_test's `tools/filter_bag.py` +
    `essential_topics.txt` plus our metadata topics (list: `bags/prato-curva-1219_2026-09-24_essential.topics.txt`),

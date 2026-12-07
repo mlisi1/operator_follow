@@ -141,3 +141,11 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
     139 s; tape before and after at the same spot) and at about 9 m (curva 11:38, 113 s).
   - Counting observed scans cannot tell a still worker who turned away from a drift, so the rule was reverted.
     Splitting real people is worse than 2.5 s of drift on the people display, which never chooses whom to follow.
+- **Drift as displacement from the last cue position: measured, not built (2026-12-07).**
+  - Labelled workers seen without a cue within 10 m stay within 0.34 m of where their last cue was seen. This is a
+    small sample: 30 observations.
+  - A 1.5 m threshold would trim the strada 262 s photographer drift by about 2 s. It misses both curva-1219 drifts
+    (photographer 70-75 s, worker->operator 93-96 s).
+  - It would also hit two unlabelled curva tracks (track 1 at 8-11 s, track 2535 at 87 s) that could be real
+    people walking.
+  - Too little gain for the risk on this data. Worth revisiting with more labelled bags.
