@@ -42,22 +42,27 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - `dfc8f08` Back depth uses the whole camera view (flag may move between bags, Michele). No effect where the lidar
   sees; strada unchanged.
 
+- Michele: no freeze needed; colour-only restart left to us: kept off (a wrong lock-on is worse than a stop).
+- New bag `prato-curva-1219_2026-09-24_essential` (12:19, 311 s, autonomous mission with operators) stripped for both
+  sessions; zips deleted (11:57 zip = existing prato-curva). No IR images, emitter always on. First run on unseen
+  data: see `docs/M2_M3_status.md` (end). Detections in `eval/out/depth/prato-curva-1219/`, cache in `eval/out/labels/`.
+
 ## Next session
-1. **When the new bags with infrared topics arrive**: ask again about freezing/tagging, then M0-style checks
+1. Ask Michele to label a few minutes of prato-curva-1219 (operators, several workers) for real recall numbers.
+   Look at the false photographer track (70-75 s, tape-only) and track-end drift (175 s).
+2. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks
    (topics present, emitter on/off alternation, depth quality on alternating frames), then the pipeline unchanged
    (`run_detector.sh`, `tracker_input.py`, `people_eval.py`, `mission.py`), `lidar_blind.py` to see where the
    wedge is. Ideally a real handshake in the default zone (1.5-3 m ahead) and 20-30 s with everyone labelled.
    Then start the IR emitter on/off cue (M3).
-2. Track ends drift onto a plain person/object for up to ~4 s while the 5 s cue rule keeps them confirmed (strada
+3. Track ends drift onto a plain person/object for up to ~4 s while the 5 s cue rule keeps them confirmed (strada
    #8420 onto the photographer 262-265 s). Idea: shorter cue timeout when a tapeless cluster is near another
    track. Measure on the photos.
-3. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
-4. Reduce changing ids (the strada vest gets 4 ids in 80 s), misses of distant or hidden workers.
-5. Then M4 (Nav2 goals; combine with curb_test).
+4. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
+5. Reduce changing ids (the strada vest gets 4 ids in 80 s), misses of distant or hidden workers.
+6. Then M4 (Nav2 goals; combine with curb_test).
 
 ## Open questions for Michele
-- Freeze parameters and tag before testing on the new bags? (asked 2026-12-04 and 2026-12-07)
-- May the robot restart on shape + vest colour without tape? (explained 2026-12-07; not answered)
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
 
 ## What Michele said on 2026-12-07
@@ -133,7 +138,7 @@ python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # 
 python3 depth_review.py <bag_dir> <cand_bag> <out.jpg> [n] --cam=front|back; python3 rear_depth_survey.py <bag_dir> <out> t...
 python3 lidar_blind.py <bag_dir> t1 t2 ...; python3 people_missed.py <in.txt> <cache.npz> <out.jpg>
 ```
-Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`). Detections with front/back depth:
+Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`; new: prato-curva-1219, unlabelled). Detections with front/back depth:
 `eval/out/depth/{prato-strada,prato-curva,prato-curva-1138}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
 Everything in `eval/out/` can be regenerated.
 

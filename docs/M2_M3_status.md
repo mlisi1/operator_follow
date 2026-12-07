@@ -65,3 +65,16 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
 - Curva 11:38, 107-133 s: orange vests standing in it, no lidar returns.
 - Cause: the flag and its pole (confirmed by Michele, 2026-12-04).
 - Covered at up to 8 m by back-camera depth since 2026-12-04: see `depth_people_status.md`.
+
+## First unseen bag: prato-curva-1219 (2026-12-07)
+- Recording 2026-09-24 12:19, "Autonomous GPS waypoint mission with operators", 311 s. Stripped to
+  `/home/elechim/curb_test/bags/prato-curva-1219_2026-09-24_essential` (curb_test topics + D456 depth/infra metadata).
+- **No infrared images recorded** (only infra camera_info/metadata). D456 metadata: `frame_emitter_mode` 1 and laser
+  power 150 on every frame read (also in the 11:57 recording): the emitter never alternated. The IR on/off cue still
+  cannot be tested; new recordings need the alternating-emitter mode and the infra1 image topic.
+- Pipeline run unchanged (no labels yet; checked on photos, `people_eval.py --sheet`): 23 confirmed tracks,
+  886 person-seconds. Nearly all on real hi-vis workers (orange suits with leaf blowers, yellow vests, a group at
+  169-175 s). One false: a plain-clothed photographer with a tripod at 6 m, 70-75 s (tape-only, moving). Track ends
+  drift onto plain people again (175 s). Several orange suits get no colour class ("?"): backlit or far.
+- Lidar blind wedge moves within the bag: 150-170 deg at 170/240 s, 125-155 deg at 300 s (flag swinging). The old
+  back-depth sector (130-175) would have missed part of it; the whole-view sector covers it.
