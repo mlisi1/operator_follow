@@ -226,7 +226,7 @@ class Tracker {
       // A known standing tapeless object keeps its own cluster, if it is clearly its own.
       bool clutter = false;
       for (const auto& k : T_)
-        if (k.id != lock_ && (isStatic(k) && !o.tape || isStaticReflector(k)) && dist(o.x, o.y, k.x, k.y) < 0.25 &&
+        if (k.id != lock_ && ((isStatic(k) && !o.tape) || isStaticReflector(k)) && dist(o.x, o.y, k.x, k.y) < 0.25 &&
             dist(o.x, o.y, k.x, k.y) + 0.15 < dist(o.x, o.y, L.x, L.y)) clutter = true;
       n += !clutter;
     }

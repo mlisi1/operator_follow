@@ -2,6 +2,7 @@
 #include <deque>
 #include <map>
 #include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
+#include "geometry_msgs/msg/twist_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "operator_follow_msgs/msg/candidate_colors.hpp"
 #include "operator_follow_msgs/msg/follower_state.hpp"
@@ -53,6 +54,8 @@ class OperatorTrackerNode : public rclcpp::Node {
     d("people.coast_after", Q.coast_after); d("people.coast_tau", Q.coast_tau); d("people.max_vel_var", Q.max_vel_var);
     people_ = opt::PeopleTracker(Q);
     pub_pose_ = create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("~/operator_pose", 10);
+    // ground velocity of the operator (odom-frame track velocity rotated into base_link; not relative to the robot)
+    pub_vel_ = create_publisher<geometry_msgs::msg::TwistStamped>("~/operator_velocity", 10);
     pub_state_ = create_publisher<FollowerState>("~/state", rclcpp::QoS(1).transient_local());
     pub_people_ = create_publisher<operator_follow_msgs::msg::HivisPersonArray>("~/people", 10);
     pub_mark_ = create_publisher<visualization_msgs::msg::MarkerArray>("~/markers", 10);
@@ -165,6 +168,10 @@ class OperatorTrackerNode : public rclcpp::Node {
         o.pose.pose.position.z = ground_z_;
         o.pose.covariance[0] = o.pose.covariance[7] = L->P[0][0];
         pub_pose_->publish(o);
+        geometry_msgs::msg::TwistStamped w; w.header = m->header; w.header.frame_id = "base_link";
+        const double cr = std::cos(robot_.yaw), sr = std::sin(robot_.yaw);
+        w.twist.linear.x = cr * L->vx + sr * L->vy; w.twist.linear.y = -sr * L->vx + cr * L->vy;
+        pub_vel_->publish(w);
       }
       markers(m->header);
     }
@@ -271,6 +278,7 @@ class OperatorTrackerNode : public rclcpp::Node {
   bool use_depth_, depth_need_color_; double depth_dt_, depth_dedup_; std::vector<DepthSource> depth_;
   double imu_x_, imu_y_, ground_z_; size_t logged_ = 0;
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr pub_pose_;
+  rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr pub_vel_;
   rclcpp::Publisher<FollowerState>::SharedPtr pub_state_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr pub_mark_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
