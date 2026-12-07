@@ -39,6 +39,16 @@ class OperatorTrackerNode : public rclcpp::Node {
     imu_x_ = declare_parameter("imu_x", 0.222); imu_y_ = declare_parameter("imu_y", 0.026);
     ground_z_ = declare_parameter("robot_ground_z", -0.40);
     k_ = opt::Tracker(P);
+    opt::PeopleParams Q;  // tracking of every hi-vis person (people.hpp)
+    d("people.accel_std", Q.accel_std); d("people.meas_std", Q.meas_std); d("people.meas_per_m", Q.meas_per_m);
+    d("people.gate_sigma", Q.gate_sigma); d("people.gate_min", Q.gate_min); d("people.gate_max", Q.gate_max);
+    d("people.max_speed", Q.max_speed); d("people.max_range", Q.max_range); d("people.merge_dist", Q.merge_dist);
+    d("people.gain", Q.gain); d("people.loss", Q.loss); d("people.cap", Q.cap);
+    d("people.confirm", Q.confirm); d("people.unconfirm", Q.unconfirm); d("people.cue_timeout", Q.cue_timeout);
+    i("people.min_tape", Q.min_tape); i("people.min_shape", Q.min_shape); d("people.min_motion", Q.min_motion);
+    d("people.keep", Q.keep); d("people.keep_unconfirmed", Q.keep_unconfirmed);
+    d("people.coast_after", Q.coast_after); d("people.coast_tau", Q.coast_tau); d("people.max_vel_var", Q.max_vel_var);
+    people_ = opt::PeopleTracker(Q);
     pub_pose_ = create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("~/operator_pose", 10);
     pub_state_ = create_publisher<FollowerState>("~/state", rclcpp::QoS(1).transient_local());
     pub_people_ = create_publisher<operator_follow_msgs::msg::HivisPersonArray>("~/people", 10);

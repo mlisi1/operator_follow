@@ -28,6 +28,8 @@ struct PeopleParams {
   int min_shape = 3;                         // scans with a person shape before confirming
   double min_motion = 0.6;                   // tape-only tracks must move this far [m]
   double keep = 3.0, keep_unconfirmed = 0.6; // unseen tracks are kept this long [s]
+  double coast_after = 0.5, coast_tau = 1.0; // unseen longer than coast_after: velocity decays with coast_tau [s]
+  double max_vel_var = 4.0;                  // cap on the velocity variance [m^2/s^2]
 };
 
 struct Person {
@@ -87,11 +89,11 @@ class PeopleTracker {
   double gate(const Person& k, double range) const { return std::clamp(P_.gate_sigma * std::sqrt(k.p + r2(range)), P_.gate_min, P_.gate_max); }
   void predict(Person& k, double t) const {
     const double dt = t - k.t; if (dt <= 0) return;
-    if (t - k.t_seen > 0.5) { const double f = std::exp(-dt / 1.0); k.vx *= f; k.vy *= f; }  // unseen: slow down, do not fly off
+    if (t - k.t_seen > P_.coast_after) { const double f = std::exp(-dt / P_.coast_tau); k.vx *= f; k.vy *= f; }  // unseen: slow down, do not fly off
     k.x += k.vx * dt; k.y += k.vy * dt;
     const double q = P_.accel_std * P_.accel_std;
     k.p += 2 * dt * k.pv + dt * dt * k.v + q * std::pow(dt, 4) / 4; k.pv += dt * k.v + q * dt * dt * dt / 2; k.v += q * dt * dt;
-    k.v = std::min(k.v, 4.0); k.t = t;
+    k.v = std::min(k.v, P_.max_vel_var); k.t = t;
   }
   void correct(Person& k, const Obs& o, double t) const {
     const double S = k.p + r2(o.range), a = k.p / S, b = k.pv / S, ex = o.x - k.x, ey = o.y - k.y;

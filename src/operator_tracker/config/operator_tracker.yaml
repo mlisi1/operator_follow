@@ -48,3 +48,27 @@ operator_tracker:
     height_bad_scans: 5             # wrong heights in a row before stopping
     input_timeout: 0.5              # no input for this long: stop [s]
     pose_jump_speed: 4.0            # faster robot motion than this: odometry jump, drop the lock [m/s]
+    # Tracking of EVERY hi-vis person (people.hpp). Never chooses who to follow.
+    people.accel_std: 2.0           # walking acceleration [m/s^2]
+    people.meas_std: 0.15           # cluster centre noise at 0 m [m]
+    people.meas_per_m: 0.01         # extra noise per metre of range [m/m]
+    people.gate_sigma: 3.0          # association gate [standard deviations]
+    people.gate_min: 0.40           # [m]
+    people.gate_max: 1.2            # [m]
+    people.max_speed: 3.0           # fastest person speed [m/s]
+    people.max_range: 25.0          # ignore farther clusters [m]
+    people.merge_dist: 0.40         # closer clusters/tracks are one person [m]
+    people.gain: 1.0                # evidence added per scan with a cue (tape, colour: each counts)
+    people.loss: 0.08               # evidence lost per scan with no cue
+    people.cap: 10.0                # evidence limit
+    people.confirm: 4.0             # evidence needed to confirm
+    people.unconfirm: 0.5           # below this: back to candidate
+    people.cue_timeout: 5.0         # no tape or colour for this long: no longer confirmed [s]
+    people.min_tape: 3              # scans with tape before confirming
+    people.min_shape: 3             # scans with a person shape before confirming
+    people.min_motion: 0.6          # tape without vest colour must move this far (rejects posts, signs) [m]
+    people.keep: 3.0                # a confirmed track unseen this long is dropped [s]
+    people.keep_unconfirmed: 0.6    # an unconfirmed track unseen this long is dropped [s]
+    people.coast_after: 0.5         # unseen longer: velocity decays... [s]
+    people.coast_tau: 1.0           # ...with this time constant [s]
+    people.max_vel_var: 4.0         # cap on the velocity variance [m^2/s^2]
