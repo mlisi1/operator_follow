@@ -4,6 +4,7 @@
 // only for the handshake zone and ranges. When unsure, it stops; it never guesses.
 #pragma once
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -257,7 +258,11 @@ class Tracker {
       const Track* L = locked();
       if (!L) return release(t, "track disappeared");
       if (!amb.empty()) return stop(t, AMBIGUOUS, amb, *L);
-      if (t - L->t_seen > P_.lost_stop) return stop(t, LOST_HOLD, "operator not seen", *L);
+      if (t - L->t_seen > P_.lost_stop) {  // say when the operator was last seen near max_range: likely walked out of it
+        char m[96]; std::snprintf(m, sizeof m, "operator not seen (last at %.1f m%s)", L->range,
+                                  L->range > P_.max_range - 0.5 ? ", near max_range" : "");
+        return stop(t, LOST_HOLD, m, *L);
+      }
       if (L->bad_height >= P_.height_bad_scans) return stop(t, AMBIGUOUS, "height does not match the operator", *L);
       if (L->bad_color >= P_.color_bad_scans) return stop(t, AMBIGUOUS, "vest colour does not match the operator", *L);
       if (t - std::max(L->t_tape, L->t_color) > P_.tape_timeout) return stop(t, AMBIGUOUS, "no tape and no vest colour seen", *L);

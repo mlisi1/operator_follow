@@ -23,8 +23,13 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
 - Curva 11:38: 29 s; curva 11:57: 6 s. Not labelled; checked on photos only.
 - Follow time with and without colour is the same. Colour changed no outcome except the stop reason for the blower.
 - Zones and request times were chosen for each bag. Not evidence about the default zone.
-- Causes seen: strada 203.7 s no lidar cluster near the track; strada 92.5 s the cluster left the gate (0.2 to
-  0.9 m), cause not established; curva 11:57 51.5 s track stayed while the person moved out of the photo centre.
+- Causes seen: strada 203.7 s no lidar cluster near the track; curva 11:57 51.5 s track stayed while the person
+  moved out of the photo centre.
+- Strada 92.5 s (blower), found 2026-12-07: the operator walked past the tracker's `max_range` (15 m; last match
+  14.9 m at 92.2 s) while the remote-controlled robot stood still. The track then coasted and the person drifted
+  away from it (the "cluster left the gate" seen before was a consequence). Same at 151.7 s (15.0 m). A following
+  robot would keep the distance; on these bags it is a replay artefact. The LOST_HOLD reason now gives the
+  last range and says "near max_range".
 
 ## Open
 - Fused precision vs lidar alone (M3 criterion): not measurable until everyone is labelled.

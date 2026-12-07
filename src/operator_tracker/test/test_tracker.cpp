@@ -108,3 +108,11 @@ TEST(Follow, NoGoalWhileUnseenAndNoRunaway) {
   EXPECT_LT(s.k.locked()->x - x0, 1.0);  // ~1 s unseen at 1.5 m/s: undamped would be 1.5 m
   s.step({}); s.step({}); EXPECT_EQ(s.k.state(), LOST_HOLD);
 }
+// strada 93.2 s and 151.7 s: the operator walked past max_range (15 m) of a robot that was not following.
+TEST(Lost, WalkingPastMaxRangeSaysSo) {
+  Sim s; s.lock(); double x = 2;
+  for (int i = 0; i < 150; ++i) { x += 0.12; s.step({Sim::person(x, 0, i % 3 == 0)}); }
+  EXPECT_EQ(s.k.state(), LOST_HOLD); EXPECT_NE(s.k.reason().find("near max_range"), std::string::npos) << s.k.reason(); }
+TEST(Lost, VanishingCloseDoesNotBlameRange) {
+  Sim s; s.lock(); for (int i = 0; i < 20; ++i) s.step({});
+  EXPECT_EQ(s.k.state(), LOST_HOLD); EXPECT_EQ(s.k.reason().find("near max_range"), std::string::npos) << s.k.reason(); }
