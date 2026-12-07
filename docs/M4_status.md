@@ -125,6 +125,23 @@ would let it close the gap faster.
   pose, which was not on the corridor.
 - Top views are in `eval/out/m4/strada_sim_seg*.png`.
 
+## Re-run on curb_test's new edges (2026-12-07, runs `115647_strada_paint` and repeat `121229_strada_paintb`)
+
+curb_test now puts curb edges at the curb foot (0.05-0.15 m further out), and a paint line or gutter before a curb
+no longer becomes the edge.
+
+- **Goal check, both runs:** 0 violations. 432/433 goals; all on road cells (1 degraded); corridor goals at 0.790 m
+  from the edge; closest goal 2.50 m from the operator.
+- One "goal on unknown" in the repeat run was an evaluation artefact: the offline binary printed goals to 1 mm, and
+  that moved one goal across a 5 cm cell boundary. It now prints 1 µm, and the violation is gone.
+- **Simulation:** the same as before. Never below the standoff (closest 2.14 m), never over the speed limit, never
+  on lethal cells, never moving outside FOLLOWING. Median distance to the edge 0.80-0.99 m.
+  - Exception: in the repeat run, segment 3 (the technician behind, in a junction) has mostly straight-line goals
+    (42 of 61 goal steps), with a median of 1.41 m from the edge.
+- Known limit, reported by curb_test (open for Michele): on 11:57, 107-131 s, the right edge is the far side of a
+  flush footpath. The corridor there would put the robot on the footpath. No operator lock covers that stretch.
+  The follow goal trusts the edge, so it inherits this.
+
 ## Not done / next
 
 - Run it inside Nav2 on a replay: curb_test's `nav2_road.yaml` costmaps, the follow-point tree, and the MPPI

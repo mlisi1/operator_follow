@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
       const char k = cells[iy * W + ix];
       return k == '2' ? fgu::UNSAFE : k == '3' ? fgu::UNKNOWN : fgu::SAFE; };
     const auto g = fgu::computeGoal({ox, oy}, sp, E, cost, P);
-    std::printf("%.3f %d %.3f %.3f %.4f %d %d %.3f | %s\n", t, g.hold, g.x, g.y, g.yaw, g.on_corridor, g.operator_offroad, g.speed_limit, g.reason.c_str());
+    std::printf("%.3f %d %.6f %.6f %.6f %d %d %.3f | %s\n", t, g.hold, g.x, g.y, g.yaw, g.on_corridor, g.operator_offroad, g.speed_limit, g.reason.c_str());
     std::fflush(stdout);
   }
   return 0;
