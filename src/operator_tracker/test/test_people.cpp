@@ -1,4 +1,7 @@
 #include <gtest/gtest.h>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include "operator_tracker/people.hpp"
 using namespace opt;
 static Obs ob(double x, double y, bool tape, int col = 0) { Obs o; o.x = x; o.y = y; o.range = std::hypot(x, y); o.geometry = true; o.tape = tape; o.color = col; return o; }
@@ -28,3 +31,19 @@ TEST(People, ConfirmedWorkerWalksThroughBlindWedgeKeepsId) { PeopleTracker k; in
 TEST(People, DepthOnlyNeverConfirms) { PeopleTracker k;
   for (int i = 1; i < 200; ++i) k.update(.1 * i, {ob(-4, 2 + i * .01, false, 2), ob(-5, 3, false, 1)});
   EXPECT_TRUE(conf(k).empty()); }
+// Real observations (prato-curva): taped static objects at 13-17 m, no person on the photos. Their cluster centre
+// wanders ~0.6 m as the robot approaches, and the filter coasted on that; the old motion test confirmed both.
+// Motion is now measured on averaged observations (people.hpp, touch()).
+static int confirmedScans(const std::string& file) {
+  std::ifstream in(std::string(TEST_DATA_DIR) + "/" + file); std::string l; PeopleTracker k; int c = 0;
+  EXPECT_TRUE(in.good()) << file;
+  while (std::getline(in, l)) { if (l.empty() || l[0] == '#') continue;
+    std::istringstream s(l); double t; int n; s >> t >> n; std::vector<Obs> v(n);
+    for (auto& o : v) { std::getline(in, l); std::istringstream q(l); int g, tp; q >> o.x >> o.y >> o.range >> g >> tp >> o.color; o.geometry = g; o.tape = tp; }
+    k.update(t, v); for (auto& p : k.people()) c += p.status == CONFIRMED; }
+  return c; }
+TEST(People, RealTapedObjectInBushesIsNotConfirmed) { EXPECT_EQ(confirmedScans("curva_bush_tape.txt"), 0); }
+TEST(People, RealTapedSpotOnVanIsNotConfirmed) { EXPECT_EQ(confirmedScans("curva_van_tape.txt"), 0); }
+TEST(People, SlowTapedWalkerWithoutColourIsConfirmed) { PeopleTracker k;  // e.g. a worker outside the camera view
+  for (int i = 1; i < 60; ++i) k.update(.1 * i, {ob(-8 + .03 * i + .1 * std::sin(i * 1.7), 2, true)});
+  EXPECT_EQ(conf(k).size(), 1u); }

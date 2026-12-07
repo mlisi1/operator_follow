@@ -36,7 +36,18 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   dropped after 5 s without tape or colour. PROBABLE = orange without tape, or tape on something that never moved.
 - Without the tape rule there were 215 confirmed tracks, mostly sunlit plants read as yellow. With it: 52.
   Checked on photos: 4 of the 52 false (van, bushes, gap beside a van, striped bag). Some real ones drift to a lamp
-  post or the photographer. The 5 s rule came after that check; the 54 tracks it gives were not re-checked.
+  post or the photographer. The 5 s rule came after that check.
+- Re-check on photos (2026-12-07, `people_eval.py --sheet`, 55 tracks, 7 photos each; tiles outside the front
+  camera cannot be checked): 3 false, all tape without colour on static objects at 13-17 m (curva 38-44 s van,
+  106-120 s bushes, 93 s van edge). Their cluster centre wanders ~0.6 m as the robot approaches and the filter
+  coasted on it, so the 0.6 m motion test passed. Fix: motion = mean of the first 5 observations vs mean of the
+  latest 5 (observations only, no predictions). Now 52 tracks (strada 19, curva 20, curva 11:38 13), none of the 3;
+  strada recall unchanged (352/380); a distant orange worker (curva #332) is confirmed 5 s earlier; others up to 1 s
+  later. Small margin: the bush object reaches 0.58 m against 0.6 m. Regression tests use the real observations
+  (`test/data/curva_*_tape.txt`). Tried and rejected: motion threshold growing with range (0.03 m/m) lost 3 real
+  distant workers and delayed 2 by 6-7 s, and removed nothing more.
+- Still seen on the photos: track ends drift onto a plain person or object for up to ~4 s (strada #8420 on the
+  photographer 262-265 s, while the 5 s cue rule keeps it confirmed; strada 157 s and curva 68 s onto a car/van).
 - Recall on strada labels (confirmed): 352 of 380. Orange 250/264, yellow 102/116. Optimistic: labels with no lidar
   object were removed beforehand, and the tape rule was chosen on these recordings.
 - IDs change after longer gaps: the vest in the second strada file gets 4 ids in 80 s.

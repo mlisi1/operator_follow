@@ -39,6 +39,7 @@ struct Person {
   double x0 = 0, y0 = 0, move = 0;
   double t_cue = -1e9;                       // last tape or vest colour
   int hits = 0, shape = 0, tape = 0, n_color[3] = {0, 0, 0};
+  double ox[5] = {0, 0, 0, 0, 0}, oy[5] = {0, 0, 0, 0, 0};  // last 5 observed positions (not predictions)
   int color() const { return n_color[1] + n_color[2] < 3 ? 0 : n_color[1] >= 3 * n_color[2] ? 1 : n_color[2] >= 3 * n_color[1] ? 2 : 0; }
 };
 
@@ -105,8 +106,13 @@ class PeopleTracker {
   void touch(Person& k, const Obs& o, double t) const {
     if (o.tape || o.color) k.t_cue = t;
     k.t_seen = t; k.range = o.range; ++k.hits; k.shape += o.geometry; k.tape += o.tape; ++k.n_color[o.color];
-    if (k.hits == 5) { k.x0 = k.x; k.y0 = k.y; }
-    if (k.hits > 5) k.move = std::max(k.move, std::hypot(k.x - k.x0, k.y - k.y0));
+    // motion: mean of the first 5 observations vs mean of the latest 5. Observed positions only, averaged, so
+    // cluster-centre noise at range and coasting predictions do not count as motion (static taped objects).
+    k.ox[(k.hits - 1) % 5] = o.x; k.oy[(k.hits - 1) % 5] = o.y;
+    if (k.hits >= 5) {
+      double mx = 0, my = 0; for (int i = 0; i < 5; ++i) { mx += k.ox[i] / 5; my += k.oy[i] / 5; }
+      if (k.hits == 5) { k.x0 = mx; k.y0 = my; } else k.move = std::max(k.move, std::hypot(mx - k.x0, my - k.y0));
+    }
     k.evidence = std::clamp(k.evidence + P_.gain * (o.tape + (o.color > 0)) - (o.tape || o.color ? 0 : P_.loss), 0.0, P_.cap);
     const bool seen_color = k.n_color[1] + k.n_color[2] >= 3;
     if (k.status == CONFIRMED) { if (t - k.t_cue > P_.cue_timeout) { k.status = CANDIDATE; k.evidence = 0; k.tape = 0; k.n_color[1] = k.n_color[2] = 0; } }
