@@ -42,24 +42,27 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - `dfc8f08` Back depth uses the whole camera view (flag may move between bags, Michele). No effect where the lidar
   sees; strada unchanged.
 
+- Michele labelled curva-1219 (4 people). First numbers on unseen data: confirmed recall 396/405 within 10 m,
+  546/578 overall. Id switch found (orange worker -> yellow operator) and fixed (`994e0e9`: new id when a track
+  loses confirmation). Operator lock: no switch, correct stop beside a second worker, ~1.5 s on a sign pole.
 - Michele: no freeze needed; colour-only restart left to us: kept off (a wrong lock-on is worse than a stop).
 - New bag `prato-curva-1219_2026-09-24_essential` (12:19, 311 s, autonomous mission with operators) stripped for both
   sessions; zips deleted (11:57 zip = existing prato-curva). No IR images, emitter always on. First run on unseen
   data: see `docs/M2_M3_status.md` (end). Detections in `eval/out/depth/prato-curva-1219/`, cache in `eval/out/labels/`.
 
 ## Next session
-1. Ask Michele to label a few minutes of prato-curva-1219 (operators, several workers) for real recall numbers.
-   Look at the false photographer track (70-75 s, tape-only) and track-end drift (175 s).
-2. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks
-   (topics present, emitter on/off alternation, depth quality on alternating frames), then the pipeline unchanged
-   (`run_detector.sh`, `tracker_input.py`, `people_eval.py`, `mission.py`), `lidar_blind.py` to see where the
-   wedge is. Ideally a real handshake in the default zone (1.5-3 m ahead) and 20-30 s with everyone labelled.
-   Then start the IR emitter on/off cue (M3).
-3. Track ends drift onto a plain person/object for up to ~4 s while the 5 s cue rule keeps them confirmed (strada
-   #8420 onto the photographer 262-265 s). Idea: shorter cue timeout when a tapeless cluster is near another
-   track. Measure on the photos.
-4. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
-5. Reduce changing ids (the strada vest gets 4 ids in 80 s), misses of distant or hidden workers.
+1. **Lock drifted onto a road-sign pole** for ~1.5 s while FOLLOWING (curva-1219 35.6-37.1 s, operator walking past
+   it). Fix before M4: static-reflector memory (needs GLIM instead of the EKF), or refuse an association that
+   jumps onto a static tape object. Check with `m2_eval.py` (command in `docs/M2_M3_status.md`).
+2. Ask Michele about curva-1219 labels: id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange
+   vest + jeans = id 3?); and classes for the 4 ids (meta file has none). Never edit labels ourselves.
+3. Photographer false track (curva-1219 70-75 s, tape-only) and track-end drift onto plain people (strada 262 s,
+   curva-1219 175 s).
+4. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks, then the
+   pipeline, then the IR emitter on/off cue (M3). Strip new bags with curb_test's `tools/filter_bag.py` +
+   `essential_topics.txt` plus our metadata topics (list: `bags/prato-curva-1219_2026-09-24_essential.topics.txt`),
+   ask the curb_test session first, `ros2 bag reindex`, check counts, then delete the zip (Michele's rule).
+5. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
 6. Then M4 (Nav2 goals; combine with curb_test).
 
 ## Open questions for Michele
