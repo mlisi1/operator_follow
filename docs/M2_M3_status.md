@@ -100,6 +100,8 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
   the operator stays behind the robot all bag, so a rear zone). A request at 1.0 s timed out: he stood still and
   the handshake needs 0.5 m of motion. Request at 20 s: lock 28.1 s, FOLLOWING 37.7 s, short stop 58.7-59.8 s
   ("another person hidden"), stop at 69.4 s "two candidates in the gate" (the orange-vest worker is beside him:
-  correct), lock dropped 79.5 s. Error vs labels: median 0.05 m, p95 0.19 m. **Two labelled instants > 1 m
-  (35.6 s 1.2 m, 37.1 s 1.3 m): the track sat on a road-sign pole for ~1.5 s while he walked past it**, still
-  FOLLOWING with a goal. No id switch of the lock. Static-reflector memory is off in these runs.
+  correct), lock dropped 79.5 s. Error vs labels: median 0.05 m, p95 0.19 m. Two labelled instants > 1 m
+  (35.6 s 1.2 m, 37.1 s 1.3 m). First read as "track on a road-sign pole" from the photo crops, but **wrong**:
+  the label positions at 35.56-37.07 s have no lidar points at all (0 within 0.4 m), while the track's positions
+  have 27-54 points and agree with the labels before (35.06 s) and after (37.58 s). Photo/lidar mismatch in the
+  labels (Michele: labels are approximate), not a tracker error. No id switch of the lock. Static-reflector memory is off in these runs.

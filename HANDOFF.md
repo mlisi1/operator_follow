@@ -44,7 +44,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 
 - Michele labelled curva-1219 (4 people). First numbers on unseen data: confirmed recall 396/405 within 10 m,
   546/578 overall. Id switch found (orange worker -> yellow operator) and fixed (`994e0e9`: new id when a track
-  loses confirmation). Operator lock: no switch, correct stop beside a second worker, ~1.5 s on a sign pole.
+  loses confirmation). Operator lock: no switch, correct stop beside a second worker (the >1 m errors are label/photo mismatch).
 - Michele: no freeze needed; colour-only restart left to us: kept off (a wrong lock-on is worse than a stop).
 - New bag `prato-curva-1219_2026-09-24_essential` (12:19, 311 s, autonomous mission with operators) stripped for both
   sessions; zips deleted (11:57 zip = existing prato-curva). No IR images, emitter always on. First run on unseen
@@ -54,9 +54,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 0. **Use case (Michele, 2026-12-07):** the robot follows an operator walking IN FRONT; in the bags the hi-vis
    person behind the robot is a safety technician. Front handshake zone stays; locks on the technician are only a
    stress test. Real-scenario recordings are needed (ask Michele).
-1. **Lock drifted onto a road-sign pole** for ~1.5 s while FOLLOWING (curva-1219 35.6-37.1 s, operator walking past
-   it). Fix before M4: static-reflector memory (needs GLIM instead of the EKF), or refuse an association that
-   jumps onto a static tape object. Check with `m2_eval.py` (command in `docs/M2_M3_status.md`).
+1. (Checked 2026-12-07: the "lock on a sign pole" at curva-1219 35.6-37.1 s was a label/photo mismatch: no lidar
+   points at the labels, the track had them.)
 2. Ask Michele about curva-1219 labels: id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange
    vest + jeans = id 3?); and classes for the 4 ids (meta file has none). Never edit labels ourselves.
 3. Photographer false track (curva-1219 70-75 s, tape-only) and track-end drift onto plain people (strada 262 s,
