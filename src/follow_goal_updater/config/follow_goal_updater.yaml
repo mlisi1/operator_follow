@@ -1,0 +1,33 @@
+# follow_goal_updater (M4). Replay / simulation only: cmd_vel_gated is not wired to the robot.
+/**/follow_goal_updater:          # any namespace (the launch file uses /follow)
+  ros__parameters:
+    use_sim_time: true
+    rate: 5.0                    # goal / speed-limit updates [Hz]
+    tracker_ns: /operator_tracker
+    global_frame: odom           # Nav2 global frame of the goals (curb_test nav2_road.yaml: odom)
+    base_frame: base_link
+    edges_topic: /edge_tracker/edges
+    costmap_topic: /global_costmap/costmap
+    costmap:
+      lethal_min: 99             # OccupancyGrid value >= this is unsafe for a goal (99 inscribed, 100 lethal) [0-100]
+    unknown_unsafe: true         # unknown / outside the costmap is unsafe for a goal
+    reference_side: right        # left / right, as curb_test's edge_pref; runtime: ~/reference_side (std_msgs/String)
+    edge_offset: 0.79            # edge -> robot centre: 0.39 half width + 0.40 offset (curb_test) [m]
+    min_edge_conf: 0.5           # below: no corridor, straight-line goal [-]
+    edge_timeout: 0.6            # edges older than this are ignored [s]
+    corridor:
+      back: -1.0                 # corridor polyline from this robot x... [m]
+      ahead: 15.0                # ...to this x [m]
+      step: 0.2                  # [m]
+    follow_dist: 2.5             # goal this far behind the operator along the corridor [m]
+    standoff: 1.5                # minimum robot-operator distance; goals and the gate never go below it [m]
+    hold_band: 0.3               # goal less than this ahead of the robot: hold [m]
+    safe_step: 0.2               # step back toward the robot while the goal cell is unsafe [m]
+    operator_timeout: 0.5        # operator pose older than this: hold and gate to zero [s]
+    speed:
+      margin: 0.3                # robot speed <= operator speed + margin [m/s]
+      max: 1.0                   # absolute cap [m/s]
+      min: 0.2                   # cap floor while following (start from a standing operator) [m/s]
+    gate:
+      lookahead: 1.0             # approach speed toward the operator <= (distance - standoff) / lookahead [s]
+    cmd_vel_stamped: true        # Jazzy Nav2 publishes TwistStamped by default

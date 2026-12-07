@@ -23,6 +23,8 @@
 | `lidar_blind.py` | Directions with no lidar returns |
 | `rear_depth_survey.py <bag> <out> t...` | Back depth in the blind wedge vs lidar; overlay images |
 | `mission.py <bag> <in.txt> <out_prefix> t:x0,x1,y0,y1 ...` | Whole-bag replay with manual lock requests (own zone each) |
+| `m4_eval.py <run_dir> <bag> <in.txt> <mission.states> <out_prefix>` | M4: follow goal per traversability grid of a curb_test run (standoff, lethal/unknown cells, corridor offset) |
+| `m4_sim.py <run_dir> <bag> <in.txt> <mission.states> <out_prefix>` | M4: closed-loop simulated robot following the recorded operator (goal + gate, pure-pursuit stand-in for Nav2) |
 | `make_mission_video.py <out.mp4> [speed]` | Narrated video of the strada mission: 2 operators, 4 manual handshakes |
 | `make_video.py <out.mp4>` | Narrated video: how it works, blind wedge, a full tracking mission (curva 11:38), summary |
 | `depth_review.py <bag> <cand_bag> <out.jpg> [n] [--cam=front]` | Depth person candidates on that camera's photos |

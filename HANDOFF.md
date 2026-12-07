@@ -13,7 +13,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 | Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
 | Videos | 2 narrated videos (curva 11:38 mission; whole strada mission) | `eval/make_video.py`, `eval/make_mission_video.py` |
-| M4 Nav2 goals | not started | |
+| M4 Nav2 goals | built: goal + speed limit + standoff gate; replay check and closed-loop simulation on strada pass; **not run inside Nav2 yet** | `docs/M4_status.md` |
 
 ## Done on 2026-12-04 (commits on `main`)
 - `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
@@ -50,6 +50,15 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   sessions; zips deleted (11:57 zip = existing prato-curva). No IR images, emitter always on. First run on unseen
   data: see `docs/M2_M3_status.md` (end). Detections in `eval/out/depth/prato-curva-1219/`, cache in `eval/out/labels/`.
 
+- M4 (`src/follow_goal_updater`, see `docs/M4_status.md`):
+  - What it does: goal on the corridor 0.79 m from the reference edge, `follow_dist` 2.5 m behind the operator;
+    standoff 1.5 m; never on lethal or unknown cells; hold when the operator is behind; speed limit = operator + 0.3.
+  - Gate: `cmd_vel_in` -> `cmd_vel_gated`, zero unless FOLLOWING. The tracker now publishes `~/operator_velocity`.
+  - Tests: 24 gtests plus a ROS smoke test, which found the YAML not applied under a namespace (fixed: `/**/` key).
+  - Strada replay check: 0 violations. Closed-loop simulation: never below the standoff, never over the speed
+    limit, never on lethal cells, about 0.8 m from the edge.
+  - Limit found: the 10 m traversability window keeps goals within about 5 m ahead.
+
 ## Next session
 0. **Use case (Michele, 2026-12-07):** the robot follows an operator walking IN FRONT; in the bags the hi-vis
    person behind the robot is a safety technician. Front handshake zone stays; locks on the technician are only a
@@ -65,7 +74,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    `essential_topics.txt` plus our metadata topics (list: `bags/prato-curva-1219_2026-09-24_essential.topics.txt`),
    ask the curb_test session first, `ros2 bag reindex`, check counts, then delete the zip (Michele's rule).
 5. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
-6. Then M4 (Nav2 goals; combine with curb_test).
+6. M4 inside Nav2 on a replay: curb_test's costmaps plus the follow-point tree, with the MPPI output into
+   `/follow/cmd_vel_in`. Ask the curb_test session first; they own the Nav2 replay stack. See the
+   "Not done / next" section of `docs/M4_status.md`.
 
 ## Open questions for Michele
 - Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
@@ -130,7 +141,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && colcon build && source install/setup.bash
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
-./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 23, 13 tests
+./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 14 tests
+./build/follow_goal_updater/test_follow_goal                                                 # 24 tests (build with curb_test/install sourced for corridor goals)
 ./build/depth_person_detector/test_depth_person                                              # 17 tests
 cd eval && python3 -m pytest -q test                                                         # 12 tests
 ./run_demo.sh 1|2|3 [rviz=true] [rate]           # RViz replay (ROS domain 62)
@@ -139,6 +151,9 @@ python3 tracker_input.py <bag_dir> out/depth/<name>/candidates out/depth/<name>/
 python3 people_eval.py <in.txt> out/labels/<name>_cache.npz [labels.csv ...] [--sheet out.jpg]
 python3 m2_eval.py <in.txt> <cache.npz> <labels.csv> <id> <t_lock> [zone_x_min=..]
 python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/mission/strada "48:12,16,-1.9,1.1" "104:12,16,-0.7,2.3" "184:5,8,2,5" "245:-3,-1,1,3"
+python3 m4_eval.py /home/elechim/curb_test/runs/elevation_20261207_104118_strada_curb10 prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_goals
+python3 m4_sim.py  /home/elechim/curb_test/runs/elevation_20261207_104118_strada_curb10 prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_sim
+#   (out/m4/strada.states: mission.py ... out/m4/strada with the 4 strada locks above)
 python3 make_video.py out/video/operator_follow_mission.mp4                   # ~105 s, piper voice en_US-lessac
 python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # ~117 s
 python3 depth_review.py <bag_dir> <cand_bag> <out.jpg> [n] --cam=front|back; python3 rear_depth_survey.py <bag_dir> <out> t...
