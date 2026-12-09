@@ -29,6 +29,8 @@ namespace fgu {
 
 struct Params {
   bool use_corridor = false;     // false: standalone (straight line, edges ignored); true: corridor mode
+  bool turn_to_operator = false; // operator behind the robot: true = turn toward them (straight-line goal, also in
+                                 // corridor mode); false = hold. The node's default: standalone turn, corridor hold
   double follow_dist = 2.5;      // goal this far behind the operator, along the corridor [m]
   double standoff = 1.5;         // never closer than this to the operator [m]
   double edge_offset = 0.79;     // reference edge -> robot centre (0.39 half width + 0.40, curb_test) [m]
@@ -127,7 +129,8 @@ inline Goal computeGoal(P2 op, double op_speed, const Edge& edge, const CostFn& 
   auto unsafe = [&](double x, double y) { const Cell c = cost ? cost(x, y) : SAFE; return c == UNSAFE || (c == UNKNOWN && P.unknown_unsafe); };
   const double d_op = std::hypot(op.x, op.y);
   if (d_op < P.standoff) { g.reason = "operator inside the standoff"; return g; }
-  const auto L = P.use_corridor ? corridor(edge, P) : std::vector<P2>{};
+  const bool turning = op.x < 0 && P.turn_to_operator;  // behind: the straight line, never the corridor
+  const auto L = P.use_corridor && !turning ? corridor(edge, P) : std::vector<P2>{};
   g.operator_offroad = P.use_corridor && (beyondEdge(op, edge, P) || ringLethal(op, cost, P));
   std::function<P2(double, double*)> point; double s_g, s_min;
   if (L.size() >= 2) {
@@ -140,16 +143,16 @@ inline Goal computeGoal(P2 op, double op_speed, const Edge& edge, const CostFn& 
     s_g = d_op - P.follow_dist; s_min = P.hold_band;
     point = [ux, uy](double s, double* yaw) { if (yaw) *yaw = std::atan2(uy, ux); return P2{ux * s, uy * s}; };
   }
-  if (op.x < 0) { g.reason = "operator behind the robot"; return g; }  // following is forward only: never turn around
+  if (op.x < 0 && !P.turn_to_operator) { g.reason = "operator behind the robot"; return g; }  // hold: forward only
   if (s_g < s_min) { g.reason = "close enough behind the operator"; return g; }
   double yaw = 0; P2 p = point(s_g, &yaw);
   while (std::hypot(p.x - op.x, p.y - op.y) < P.standoff && s_g - P.safe_step >= s_min) { s_g -= P.safe_step; p = point(s_g, &yaw); }
   if (std::hypot(p.x - op.x, p.y - op.y) < P.standoff) { g.reason = "no goal outside the standoff"; return g; }
   while (unsafe(p.x, p.y) && s_g - P.safe_step >= s_min) { s_g -= P.safe_step; p = point(s_g, &yaw); }
   if (unsafe(p.x, p.y)) { g.reason = "no safe pose toward the operator"; return g; }
-  if (p.x < 0) { g.reason = "goal behind the robot"; return g; }
+  if (p.x < 0 && !P.turn_to_operator) { g.reason = "goal behind the robot"; return g; }
   g.hold = false; g.x = p.x; g.y = p.y; g.yaw = yaw;
-  g.reason = g.operator_offroad ? "operator off the road: goal stays on the corridor"
+  g.reason = turning ? "operator behind: turning toward them" : g.operator_offroad ? "operator off the road: goal stays on the corridor"
              : g.on_corridor ? "on the corridor" : P.use_corridor ? "no confident edge: straight line" : "straight line";
   return g;
 }

@@ -12,9 +12,19 @@ higher level. The two sessions agree on the interfaces (see "Interface with curb
   Road edges are ignored and there is no "off the road" check. Obstacle avoidance comes from Nav2's obstacle-only
   costmaps (VLP16 + both D456 depth clouds; `config/nav2_standalone.yaml`), so the robot may follow onto grass or a
   sidewalk. The standoff, the forward-only hold, the speed limit and the gate are the same as in the corridor mode.
-- `mode: corridor`: everything described below. The reference side follows curb_test's edge_pref runtime topic
-  (`reference_side_topic`, default `/global_costmap/global_costmap/edge_pref/reference_side`, transient local).
+- `mode: corridor`: everything described below. The reference side follows curb_test's canonical side topic
+  (`reference_side_topic`, default `/road_edge/reference_side`, transient local).
   operator_follow never sets the side: curb_test owns it.
+- **Operator behind the robot** (`operator_behind: turn|hold`, the user chooses; Michele, 2026-12-09): the default is
+  `turn` in standalone mode and `hold` in corridor mode. With `turn`, the goal lies on the straight line toward
+  them, behind the robot, so Nav2 turns the robot first. In corridor mode the corridor is ignored for that frame.
+  The standoff and the gate are unchanged. An operator closer than follow_dist + 0.3 m behind the robot gives a hold
+  and no rotation.
+  - Nav2 replay, strada 176 s to the end, with turn: 0 violations. For the technician behind the robot (245-265 s)
+    the gated commands are rotation in place (49 of 188), never forward.
+  - 70 of 140 goals were more than 150 deg behind the robot, where turning left or right are equally good. So
+    "turns toward the goal bearing" falls to 165/237 there.
+  - One more Nav2 task end (224 s, planner: no path to the last goal during a hold), the same kind as below.
 - Recognition with several people: unchanged and confirmed by Michele. Only people inside the handshake zone block a
   lock; while following, two candidates in the gate mean AMBIGUOUS (stop).
 - The depth nodes can publish an obstacle cloud (`obstacles.enabled`, off by default). It holds every 8th pixel,
@@ -46,8 +56,8 @@ Package `src/follow_goal_updater`:
 - `cmd_vel_in`: the controller output.
 
 **Goal**, all in the robot frame, computed at 5 Hz. The order matters:
-1. **Corridor.** The reference edge (right or left, like curb_test's `edge_pref.reference_side`; switchable at
-   runtime on `~/reference_side`), moved 0.79 m inward. This is curb_test's target line for the robot centre
+1. **Corridor.** The reference edge (right or left: curb_test's `/road_edge/reference_side`, read at runtime),
+   moved 0.79 m inward. This is curb_test's target line for the robot centre
    (0.39 half width + 0.40).
 2. **Goal on the corridor.** The operator is projected onto the corridor, and the goal is set `follow_dist` (2.5 m)
    behind them along it. The robot keeps its edge offset; it does not follow the operator's own path.
@@ -81,7 +91,7 @@ relative names, and nothing on the robot listens to `cmd_vel_gated`.
 
 ## Tests
 
-`test_follow_goal` has 28 gtests (4 for the standalone mode: edges ignored, follows onto grass, steps back from an
+`test_follow_goal` has 31 gtests (3 for turning toward an operator behind; 4 for the standalone mode: edges ignored, follows onto grass, steps back from an
 obstacle, never inside the standoff and holds when the operator is behind):
 - corridor offset for straight and curved edges, left and right;
 - the goal is never inside the standoff (grid sweep of operator positions);
@@ -224,4 +234,4 @@ no longer becomes the edge.
   a mission with locks on the workers in front, and its reference side(s).
 - The real use case (operator in front, technician behind) has not been recorded. Strada's in-front locks are the
   closest data we have.
-- Reference side: curb_test owns it (Michele, 2026-12-09); corridor mode follows its edge_pref topic.
+- Reference side: curb_test owns it (Michele, 2026-12-09); corridor mode follows its canonical topic `/road_edge/reference_side`.

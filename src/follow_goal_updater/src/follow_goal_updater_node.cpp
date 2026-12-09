@@ -2,7 +2,7 @@
 //
 // Modes (parameter `mode`): standalone (default) follows the operator on the straight line, with obstacle avoidance
 // left to Nav2's obstacle costmaps; corridor puts the goal on curb_test's corridor and follows curb_test's reference
-// side (its edge_pref layer topic). The two packages stay separate nodes: any balance between them is made higher up.
+// side (its canonical /road_edge/reference_side topic). The two packages stay separate nodes: any balance between them is made higher up.
 //
 // In:  operator_tracker ~/state, ~/operator_pose, ~/operator_velocity (base_link); corridor mode only: the road edges
 //      of curb_test's edge tracker (robot frame) and its reference side; a Nav2 costmap (nav_msgs/OccupancyGrid) for lethal / unknown cells;
@@ -48,6 +48,11 @@ class FollowGoalUpdater : public rclcpp::Node {
     const auto mode = declare_parameter<std::string>("mode", "standalone");
     if (mode != "standalone" && mode != "corridor") throw std::invalid_argument("mode must be 'standalone' or 'corridor', got '" + mode + "'");
     P_.use_corridor = mode == "corridor";
+    // operator behind the robot: turn toward them or hold; the user chooses, the default depends on the mode
+    auto behind = declare_parameter<std::string>("operator_behind", "");
+    if (behind.empty()) behind = P_.use_corridor ? "hold" : "turn";
+    if (behind != "turn" && behind != "hold") throw std::invalid_argument("operator_behind must be 'turn', 'hold' or empty, got '" + behind + "'");
+    P_.turn_to_operator = behind == "turn";
     side_ = declare_parameter<std::string>("reference_side", "right");
     global_frame_ = declare_parameter<std::string>("global_frame", "odom");
     base_frame_ = declare_parameter<std::string>("base_frame", "base_link");
@@ -70,8 +75,8 @@ class FollowGoalUpdater : public rclcpp::Node {
         [this](geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr m) { op_ = m; });
     sub_vel_ = create_subscription<geometry_msgs::msg::TwistStamped>(tr + "/operator_velocity", 10,
         [this](geometry_msgs::msg::TwistStamped::ConstSharedPtr m) { op_speed_ = std::hypot(m->twist.linear.x, m->twist.linear.y); });
-    // curb_test owns the reference side: follow its edge_pref layer's runtime topic (same QoS), never set it here
-    const auto side_topic = declare_parameter<std::string>("reference_side_topic", "/global_costmap/global_costmap/edge_pref/reference_side");
+    // curb_test owns the reference side: follow its canonical topic (same QoS), never set it here
+    const auto side_topic = declare_parameter<std::string>("reference_side_topic", "/road_edge/reference_side");
     if (P_.use_corridor)
       sub_side_ = create_subscription<std_msgs::msg::String>(side_topic, rclcpp::QoS(1).transient_local(), [this](std_msgs::msg::String::ConstSharedPtr m) {
         if (m->data == "left" || m->data == "right") { if (m->data != side_) RCLCPP_INFO(get_logger(), "reference side: %s", m->data.c_str()); side_ = m->data; }
@@ -86,7 +91,7 @@ class FollowGoalUpdater : public rclcpp::Node {
 #else
     if (P_.use_corridor) RCLCPP_WARN(get_logger(), "built without road_edge_msgs: no corridor, straight-line goals only");
 #endif
-    RCLCPP_INFO(get_logger(), "mode: %s", mode.c_str());
+    RCLCPP_INFO(get_logger(), "mode: %s, operator behind: %s", mode.c_str(), behind.c_str());
     if (stamped_)
       sub_cmd_s_ = create_subscription<geometry_msgs::msg::TwistStamped>("cmd_vel_in", 10, [this](geometry_msgs::msg::TwistStamped::ConstSharedPtr m) {
         auto o = *m; const auto c = gateCmd(m->twist.linear.x, m->twist.angular.z); o.twist = geometry_msgs::msg::Twist();

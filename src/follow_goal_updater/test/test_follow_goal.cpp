@@ -96,8 +96,25 @@ TEST(Standalone, ObstacleStepsBack) {
   Params P; auto wall = [](double x, double) { return x > 4.5 && x < 5.8 ? UNSAFE : SAFE; };
   auto g = computeGoal({8, 0}, 1.0, Edge(), wall, P); ASSERT_FALSE(g.hold); EXPECT_LE(g.x, 4.5); }
 TEST(Standalone, NeverInsideTheStandoffAndHoldsBehind) {
-  Params P; auto free = [](double, double) { return SAFE; };
+  Params P; P.turn_to_operator = false; auto free = [](double, double) { return SAFE; };
   for (double x = -4; x < 12; x += 0.25) for (double y = -6; y < 6; y += 0.5) {
     auto g = computeGoal({x, y}, 1.0, rightEdge(-2.0), free, P);
     if (x < 0) { EXPECT_TRUE(g.hold); }
     if (!g.hold) { EXPECT_GE(std::hypot(g.x - x, g.y - y), P.standoff - 1e-9); EXPECT_GE(g.x, 0.0); } } }
+
+// Operator behind, turn chosen (the standalone default in the node): the goal is on the straight line toward them,
+// behind the robot, never inside the standoff; in corridor mode too, the corridor is ignored for that frame.
+TEST(Turn, OperatorBehindGivesAGoalTowardThem) {
+  Params P; P.turn_to_operator = true; auto free = [](double, double) { return SAFE; };
+  auto g = computeGoal({-5, 1}, 1.0, Edge(), free, P);
+  ASSERT_FALSE(g.hold) << g.reason; EXPECT_LT(g.x, 0); EXPECT_NEAR(std::hypot(-5 - g.x, 1 - g.y), 2.5, 1e-6);
+  EXPECT_NEAR(g.yaw, std::atan2(1, -5), 1e-6); EXPECT_EQ(g.reason, "operator behind: turning toward them");
+  P.use_corridor = true; auto c = computeGoal({-5, 1}, 1.0, rightEdge(-2.0), road, P);
+  ASSERT_FALSE(c.hold); EXPECT_FALSE(c.on_corridor); }
+TEST(Turn, NeverInsideTheStandoff) {
+  Params P; P.turn_to_operator = true; auto free = [](double, double) { return SAFE; };
+  for (double x = -8; x < 8; x += 0.25) for (double y = -6; y < 6; y += 0.5) {
+    auto g = computeGoal({x, y}, 1.0, Edge(), free, P);
+    if (!g.hold) { EXPECT_GE(std::hypot(g.x - x, g.y - y), P.standoff - 1e-9) << x << " " << y; } } }
+TEST(Turn, CloseBehindHolds) {  // inside follow_dist + hold_band: no goal, rotation comes with the next goal
+  Params P; P.turn_to_operator = true; EXPECT_TRUE(computeGoal({-2.0, 0}, 1.0, Edge(), road, P).hold); }

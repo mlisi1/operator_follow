@@ -41,7 +41,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   - Footpath on 11:57: curb_test's problem.
   - No new recordings yet.
 - `follow_goal_updater` `mode: standalone` (default: straight-line goal, edges ignored) or `corridor` (as before).
-  Corridor mode follows curb_test's edge_pref side topic. 28 gtests. Goals stay 1 m inside the costmap.
+  Corridor mode follows curb_test's canonical side topic `/road_edge/reference_side`. 31 gtests. Goals stay 1 m inside the costmap.
 - Depth nodes: optional obstacle cloud (`obstacles.enabled`) for Nav2's obstacle layer.
 - Standalone Nav2 replay: `eval/m4_nav2.sh` + `m4_nav2_driver.py` + `m4_nav2_eval.py`, domain 63. Results are in
   `docs/M4_status.md`.
@@ -87,8 +87,10 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    - check the 6 plans on inscribed cells against the costmap of their own time (record its stamp per plan);
    - who cancels or ends the Nav2 follow task on a hold (now it aborts on the stale goal, gate at zero). Decide
      with curb_test / the higher level.
-2. **curb_test interface:** read their answer about `edge_guard` (Twist vs TwistStamped, `~/status` format) and
-   adapt `cmd_vel_stamped` if needed. Do not build the balanced mode ourselves: it is the higher level's job.
+2. **curb_test `edge_guard`** (interface agreed, see "Decisions"; their package `road_edge_guard`, not pushed yet):
+   when it is pushed, make the goal updater hold on GuardStatus STALE/LETHAL and cap our speed by
+   `/edge_guard/speed_limit`. Read their numbers for the guard on our strada mission (asked). Do not build the
+   balanced mode ourselves: it is the higher level's job.
 3. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
    - First, M0-style checks. Then the whole pipeline. Then the IR emitter on/off cue (M3).
    - To strip a new bag:
@@ -103,8 +105,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 6. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
 
 ## Open questions for Michele
-- Standalone mode follows forward only: an operator behind or beside-behind the robot means hold, never turn
-  around. Keep that, or should standalone turn to follow an operator who walks around the robot?
+- Video: the existing two stay valid. A new one of the Nav2 replay would be open loop (commands shown, robot as
+  recorded): make it only if Michele wants it for the integration talk; otherwise wait for a real-scenario bag.
 - **curva-1219 labels:** id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange vest + jeans =
   id 3?). Vest classes for the 4 ids (the meta file has none). Never edit labels ourselves.
 - Recordings: IR bags (alternating emitter + infra1 images). A real-scenario recording: operator in front,
@@ -132,8 +134,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 
 ## Decisions and why
 - Two modes, separate nodes (Michele, 2026-12-09). Standalone is the default; the balance with curb_test is made at
-  a higher level. Our gate stays before curb_test's `edge_guard` in that chain. Standalone keeps the forward-only
-  hold (asked Michele).
+  a higher level. Our gate stays before curb_test's `edge_guard` in that chain. Operator behind the robot: the user
+  chooses (`operator_behind`); default turn in standalone, hold in corridor (Michele).
+- curb_test's `edge_guard` interface (2026-12-09): TwistStamped from our gate, Twist to the base; their status
+  `road_edge_msgs/GuardStatus`, speed limit `/edge_guard/speed_limit`; canonical side topic
+  `/road_edge/reference_side` (we read it). To do on our side: hold on STALE/LETHAL, add their speed limit to our cap.
+  Raised with them: the guard brakes against the moving operator as a static lethal (small margin at 2.2-2.6 m).
 - M4 follows forward only: the operator behind the robot means hold, never turn around. The gate is the last word:
   zero unless FOLLOWING with a fresh pose; never closer than the standoff.
 - Colour-only restart of the lock stays off (Michele left it to us): a wrong lock-on is worse than a stop.
@@ -186,10 +192,10 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ## Commands
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && source /home/elechim/curb_test/install/setup.bash && colcon build && source install/setup.bash
-colcon test && colcon test-result                                                            # 127 C++ tests in all
+colcon test && colcon test-result                                                            # 130 C++ tests in all
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
 ./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 14 tests
-./build/follow_goal_updater/test_follow_goal                                                 # 28 tests (build with curb_test/install sourced for corridor goals)
+./build/follow_goal_updater/test_follow_goal                                                 # 31 tests (build with curb_test/install sourced for corridor goals)
 ./build/depth_person_detector/test_depth_person                                              # 18 tests
 cd eval && python3 -m pytest -q test                                                         # 12 tests
 ./run_demo.sh 1|2|3 [rviz=true] [rate]           # RViz replay (ROS domain 62)
