@@ -118,8 +118,16 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 4. **curb_test `edge_guard`** (package `road_edge_guard`, not pushed yet). When it is pushed:
    - hold on GuardStatus STALE/LETHAL;
    - cap our speed by `/edge_guard/speed_limit`;
-   - read their numbers for the guard on our strada mission (asked). We raised that the guard sees the moving
-     operator as a static lethal.
+   - Their numbers on our strada mission came on 2026-12-09 (runs `~/curb_test/runs/elevation_20261209_155659_strada_op`
+     and `..._160208_strada_noop`):
+     - the guard changed ~11% of moving commands and stopped 1.5-2.3%;
+     - same numbers with the operator disc on and off;
+     - no "ghost" lethal left behind the person.
+     - But strada can't test the disc: the operator was a median 10.6 m ahead, 12-14 m at every guard event,
+       outside their 10x10 m grid.
+     - Their guard events: 57.9-64.1 s (their GLIM pose trouble), 94.5-97.3 s (a false LETHAL blob they're
+       investigating), 153.5-157.5 s (edge_gap).
+     - Testing the disc needs a bag with closer following (~2.5 m): the live field test may give one.
 5. **IR bags** (alternating emitter + infra1), if they ever come: M0-style checks, then the pipeline, then the IR cue.
    The emitter mode is a jo-zotac camera change that needs Michele's OK.
 6. Optional:
