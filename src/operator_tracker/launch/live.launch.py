@@ -1,0 +1,90 @@
+"""Live operator following on the robot (lab / field tests). DRY RUN BY DESIGN: the only velocity output is
+/follow/cmd_vel_gated, which nothing on the robot listens to. Wiring it to the base is a manual step of the humans
+running a supervised test, never done here.
+
+Runs: reflective_cluster_detector, hivis_color_detector, front/back depth_person_detector (with obstacle clouds),
+operator_tracker, follow_goal_updater, and (nav2:=true) a Nav2 of its own in namespace /follow (controller with MPPI,
+planner, bt_navigator with the follow-point tree), so it cannot clash with the robot's own Nav2.
+
+Lock-on: ros2 service call /operator_tracker/lock std_srvs/srv/Trigger (operator alone in the handshake zone).
+Release:  ros2 service call /operator_tracker/release std_srvs/srv/Trigger
+The Nav2 follow task is started by follow_nav_starter on the first goal (after the lock), and again after Nav2 ends it.
+Every topic is a launch argument (defaults: the names in the 2026-09 bags). Required from the robot stack:
+  /velodyne_points (calibrated reflectivity in the intensity field), TF base_link -> velodyne and odom -> base_link,
+  GLIM odometry, colour as sensor_msgs/CompressedImage, aligned depth (raw 16UC1 Image, or the bags' zstd topic).
+"""
+import os
+from ament_index_python.packages import get_package_share_directory as share
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration as C
+from launch_ros.actions import Node, PushRosNamespace
+from launch_ros.parameter_descriptions import ParameterValue as V
+from nav2_common.launch import RewrittenYaml
+
+ARGS = [  # name, default, meaning
+    ('use_sim_time', 'false', 'true only when replaying a bag with --clock'),
+    ('nav2', 'true', 'start our own Nav2 in /follow (false: goals only, for another Nav2)'),
+    ('mode', 'standalone', 'follow_goal_updater mode: standalone | corridor'),
+    ('operator_behind', '', 'turn | hold; empty = the mode default (standalone turn, corridor hold)'),
+    ('speed_max', '0.5', 'absolute speed cap of the goal updater and MPPI vx_max [m/s] (replays used 1.0)'),
+    ('lidar_topic', '/velodyne_points', 'VLP-16 cloud with intensity'),
+    ('odom_topic', '/glim_ros/odom', 'GLIM odometry (robot motion for the tracker)'),
+    ('wheel_odom_topic', '/odometry/local', 'odometry with velocity, for the Nav2 controller'),
+    ('front_color', '/front_camera/camera/color/image_raw/compressed', 'front colour, CompressedImage'),
+    ('back_color', '/back_camera/camera/color/image_raw/compressed', 'back colour, CompressedImage'),
+    ('depth_format', 'raw', 'raw: sensor_msgs/Image 16UC1; bag_gzip: the 2026-09 bags\' .../image_raw/zstd'),
+    ('front_depth', '/front_camera/camera/aligned_depth_to_color/image_raw', 'front aligned depth'),
+    ('back_depth', '/back_camera/camera/aligned_depth_to_color/image_raw', 'back aligned depth'),
+    ('zone_x_min', '1.5', 'handshake zone in base_link [m]'), ('zone_x_max', '3.0', ''),
+    ('zone_y_min', '-1.0', ''), ('zone_y_max', '1.0', ''),
+]
+
+
+def generate_launch_description():
+    sim = {'use_sim_time': V(C('use_sim_time'), value_type=bool)}
+    cfg = lambda pkg, f: os.path.join(share(pkg), 'config', f)
+    depth = [Node(package='depth_person_detector', executable='depth_person_detector_node', name=n, output='screen',
+                  parameters=[cfg('depth_person_detector', n + '.yaml'), sim,
+                              {'obstacles.enabled': True, 'depth_format': C('depth_format'),
+                               'depth_topic': C(n), 'color_topic': C(n.replace('_depth', '_color'))}])
+             for n in ('front_depth', 'back_depth')]
+    nav = RewrittenYaml(source_file=cfg('follow_goal_updater', 'nav2_standalone.yaml'), root_key='follow', convert_types=True,
+                        param_rewrites={'use_sim_time': C('use_sim_time'), 'vx_max': C('speed_max'),
+                                        'speed_limit_topic': 'speed_limit', 'goal_updater_topic': 'goal_update',
+                                        'odom_topic': C('wheel_odom_topic')})
+    nav2 = GroupAction(condition=IfCondition(C('nav2')), actions=[
+        PushRosNamespace('follow'),
+        Node(package='nav2_controller', executable='controller_server', name='controller_server', output='screen',
+             parameters=[nav], remappings=[('cmd_vel', 'cmd_vel_in')]),   # -> /follow/cmd_vel_in, the gate's input
+        Node(package='nav2_planner', executable='planner_server', name='planner_server', output='screen', parameters=[nav]),
+        Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator', output='screen', parameters=[nav]),
+        Node(package='follow_goal_updater', executable='follow_nav_starter.py', name='follow_nav_starter', output='screen',
+             parameters=[sim]),   # starts / restarts the follow task on goal_update (goals only)
+        Node(package='nav2_lifecycle_manager', executable='lifecycle_manager', name='lifecycle_manager_follow', output='screen',
+             parameters=[sim, {'autostart': True, 'bond_timeout': 0.0,
+                               'node_names': ['controller_server', 'planner_server', 'bt_navigator']}]),
+    ])
+    z = ['x_min', 'x_max', 'y_min', 'y_max']
+    return LaunchDescription([DeclareLaunchArgument(n, default_value=d, description=m) for n, d, m in ARGS] + [
+        Node(package='reflective_cluster_detector', executable='reflective_cluster_detector_node',
+             name='reflective_cluster_detector', output='screen',
+             parameters=[cfg('reflective_cluster_detector', 'reflective_cluster_detector.yaml'), sim,
+                         {'input_topic': C('lidar_topic')}]),
+        Node(package='hivis_color_detector', executable='hivis_color_detector_node', name='hivis_color_detector',
+             output='screen', parameters=[cfg('hivis_color_detector', 'hivis_color_detector.yaml'), sim,
+                                          {'front.topic': C('front_color'), 'back.topic': C('back_color')}]),
+        *depth,
+        Node(package='operator_tracker', executable='operator_tracker_node', name='operator_tracker', output='screen',
+             parameters=[cfg('operator_tracker', 'operator_tracker.yaml'), sim, {'odom_topic': C('odom_topic')},
+                         {'zone.' + a: V(C('zone_' + a), value_type=float) for a in z}]),
+        Node(package='follow_goal_updater', executable='follow_goal_updater_node', name='follow_goal_updater',
+             namespace='follow', output='screen',
+             parameters=[cfg('follow_goal_updater', 'follow_goal_updater.yaml'), sim,
+                         {'mode': C('mode'), 'operator_behind': C('operator_behind'),
+                          'speed.max': V(C('speed_max'), value_type=float),
+                          'costmap_topic': '/follow/global_costmap/costmap'}],
+             remappings=[('speed_limit', '/follow/speed_limit')]),
+        nav2,
+    ])
