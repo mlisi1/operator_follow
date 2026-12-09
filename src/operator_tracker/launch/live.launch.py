@@ -33,6 +33,8 @@ ARGS = [  # name, default, meaning
     ('profile', 'new_stack', 'robot geometry overrides: new_stack (URDF of 2026-11) | sept (the 2026-09 bags)'),
     ('footprint', "[[0.49, 0.40], [0.49, -0.40], [-0.62, -0.40], [-0.62, 0.40]]",
      'Nav2 footprint in base_link: track roller edges plus the 38 mm belt (jo_description, jo-zotac 2026-12-09)'),
+    ('lidar_min_range', '0.0', 'Nav2 lidar obstacle min range [m]: 1.3 if the flag is on the robot (else it blocks turning); '
+                               'the lidar then misses obstacles within ~0.9 m of the front edge (front depth covers from ~0.55 m)'),
     ('odom_topic', '/glim_ros/odometry/local', 'GLIM odometry, robot motion for the tracker (2026-09 bags: /glim_ros/odom)'),
     ('wheel_odom_topic', '/odometry/local', 'odometry with velocity, for the Nav2 controller'),
     ('front_color', '/front_camera/camera/color/image_raw/compressed', 'front colour, CompressedImage'),
@@ -57,7 +59,8 @@ def generate_launch_description():
     nav = RewrittenYaml(source_file=cfg('follow_goal_updater', 'nav2_standalone.yaml'), root_key='follow', convert_types=True,
                         param_rewrites={'use_sim_time': C('use_sim_time'), 'vx_max': C('speed_max'),
                                         'speed_limit_topic': 'speed_limit', 'goal_updater_topic': 'goal_update',
-                                        'odom_topic': C('wheel_odom_topic'), 'footprint': C('footprint')})
+                                        'odom_topic': C('wheel_odom_topic'), 'footprint': C('footprint'),
+                                        'obstacle_min_range': C('lidar_min_range')})
     nav2 = GroupAction(condition=IfCondition(C('nav2')), actions=[
         PushRosNamespace('follow'),
         Node(package='nav2_controller', executable='controller_server', name='controller_server', output='screen',

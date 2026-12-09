@@ -27,7 +27,7 @@ setsid ros2 bag play "$BAG" "${A[@]}" --topics /velodyne_points /tf_static /odom
   /front_camera/camera/aligned_depth_to_color/image_raw/zstd /back_camera/camera/aligned_depth_to_color/image_raw/zstd \
   > "$OUT/play.log" 2>&1 & BP=$!
 sleep 1
-bg launch ros2 launch follow_goal_updater nav2_standalone_replay.launch.py
+bg launch ros2 launch follow_goal_updater nav2_standalone_replay.launch.py ${NAV2_ARGS:-}
 wait $BP
 sleep 2
 kill -INT -- -${PIDS[0]} 2>/dev/null; for i in $(seq 20); do grep -q saved "$OUT/driver.log" && break; sleep 0.5; done

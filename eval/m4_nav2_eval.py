@@ -22,7 +22,7 @@ def main():
     out = sys.argv[1]; kv = dict(a.split('=') for a in sys.argv[2:])
     standoff, look = float(kv.get('standoff', 1.5)), float(kv.get('lookahead', 1.0))
     D = np.load(os.path.join(out, 'nav2.npz'), allow_pickle=True)
-    A = {k: np.asarray(D[k], dtype=float) if k != 'status' else D[k] for k in D.files if k != 't0'}
+    A = {k: np.asarray(D[k], dtype=float) if k != 'status' else D[k] for k in D.files if k != 't0' and not k.startswith('v_')}
     st, op, lim, gin, gout, goal, rob = A['state'], A['op'], A['limit'], A['cmd_in'], A['cmd_gated'], A['goal'], A['robot']
     for k in ('state', 'op', 'limit', 'robot', 'goal'):
         if len(A[k]): A[k] = A[k][np.argsort(A[k][:, 0], kind='stable')]

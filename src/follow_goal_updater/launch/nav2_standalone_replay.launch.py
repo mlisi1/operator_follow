@@ -9,16 +9,21 @@ import os
 from ament_index_python.packages import get_package_share_directory as share
 from launch import LaunchDescription
 from launch_ros.actions import Node
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from nav2_common.launch import RewrittenYaml
 
 
 def generate_launch_description():
     s = {'use_sim_time': True}
-    nav = os.path.join(share('follow_goal_updater'), 'config', 'nav2_standalone.yaml')
+    nav = RewrittenYaml(source_file=os.path.join(share('follow_goal_updater'), 'config', 'nav2_standalone.yaml'), convert_types=True,
+                        param_rewrites={'obstacle_min_range': LaunchConfiguration('lidar_min_range')})
     fgu = os.path.join(share('follow_goal_updater'), 'config', 'follow_goal_updater.yaml')
     depth = [Node(package='depth_person_detector', executable='depth_person_detector_node', name=n, output='log',
                   parameters=[os.path.join(share('depth_person_detector'), 'config', n + '.yaml'), s, {'obstacles.enabled': True}])
              for n in ('front_depth', 'back_depth')]
-    return LaunchDescription(depth + [
+    return LaunchDescription([DeclareLaunchArgument('lidar_min_range', default_value='1.3',
+                                                    description='lidar obstacle min range: 1.3 m hides the flag of the 2026-09 bags (pole and fabric)')] + depth + [
         Node(package='follow_goal_updater', executable='follow_goal_updater_node', name='follow_goal_updater',
              namespace='follow', output='screen', parameters=[fgu, {'mode': 'standalone'}],
              remappings=[('goal_update', '/goal_update'), ('speed_limit', '/speed_limit')]),

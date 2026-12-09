@@ -47,6 +47,7 @@ class Driver(Node):
         self.rec = {k: [] for k in ('cmd_in', 'cmd_gated', 'goal', 'limit', 'status', 'robot', 'op', 'state', 'nav',
                                     'plan', 'local_here', 'front_obst', 'back_obst')}
         self.gcost = None
+        self.vis = {'v_plan': [], 'v_cost': []}   # for the video (make_nav2_video.py): plan polylines, obstacle cells
         self.pub_tf = self.create_publisher(TFMessage, '/tf', QoSProfile(depth=100))
         lat = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_st = self.create_publisher(FollowerState, '/operator_tracker/state', lat)
@@ -62,7 +63,7 @@ class Driver(Node):
         self.create_subscription(String, '/follow/follow_goal_updater/status', lambda m: self.rec['status'].append((self.now_s(), m.data)), 10)
         # checks: plans against the global costmap; the local costmap under the robot; depth obstacle clouds arrive
         lat2 = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.create_subscription(OccupancyGrid, '/global_costmap/costmap', lambda m: setattr(self, 'gcost', m), lat2)
+        self.create_subscription(OccupancyGrid, '/global_costmap/costmap', self.on_gcost, lat2)
         self.create_subscription(OccupancyGrid, '/local_costmap/costmap', self.on_local, lat2)
         self.create_subscription(Path, '/plan', self.on_plan, 10)
         be = QoSProfile(depth=5, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -115,6 +116,13 @@ class Driver(Node):
         i, j = int((x - g.info.origin.position.x) // g.info.resolution), int((y - g.info.origin.position.y) // g.info.resolution)
         return g.data[j * g.info.width + i] if 0 <= i < g.info.width and 0 <= j < g.info.height else -2
 
+    def on_gcost(self, g):
+        self.gcost = g
+        a = np.asarray(g.data, dtype=np.int16).reshape(g.info.height, g.info.width)
+        j, i = np.nonzero(a >= 99); r = g.info.resolution
+        self.vis['v_cost'].append((self.now_s(), np.c_[g.info.origin.position.x + (i + .5) * r,
+                                                       g.info.origin.position.y + (j + .5) * r].astype(np.float32)))
+
     def on_local(self, g):
         # max cost within 0.3 m of the robot centre (inside the footprint): lethal here blocks every trajectory
         x, y, _ = self.robot(self.now_s())
@@ -135,6 +143,7 @@ class Driver(Node):
         # (t, length, max cost, cells >= 99, end x, end y, first bad cell arc length, bad cell to operator, costmap age)
         age = self.now_s() - sec(self.gcost.header.stamp)
         self.rec['plan'].append((self.now_s(), L, max(cs), int(bad.sum()), xy[-1, 0], xy[-1, 1], s_bad, d_op, age))
+        self.vis['v_plan'].append((self.now_s(), xy[::3].astype(np.float32)))
 
     def on_goal(self, m):
         self.rec['goal'].append((self.now_s(), m.pose.position.x, m.pose.position.y))
@@ -155,7 +164,9 @@ class Driver(Node):
         self.rec['nav'].append((self.now_s(), 0)); self.nav_active = False
 
     def save(self):
-        np.savez(self.out, t0=self.t0, **{k: np.array(v, dtype=object if k == 'status' else float) for k, v in self.rec.items()})
+        vis = {k: np.array([t for t, _ in v] + [0.0])[:-1] for k, v in self.vis.items()}
+        obj = {k + '_data': np.array([a for _, a in v] + [None], dtype=object)[:-1] for k, v in self.vis.items()}
+        np.savez(self.out, t0=self.t0, **{k + '_t': a for k, a in vis.items()}, **obj, **{k: np.array(v, dtype=object if k == 'status' else float) for k, v in self.rec.items()})
         print(f'saved {self.out}: ' + ', '.join(f'{k} {len(v)}' for k, v in self.rec.items()), flush=True)
 
 
