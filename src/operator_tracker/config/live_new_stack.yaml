@@ -1,0 +1,35 @@
+# Overrides for the NEW robot stack (jo_description URDF from 2026-11-13/16), loaded last by live.launch.py
+# (profile:=new_stack, the default there). The other configs keep the 2026-09 bags' values for replays.
+# Source: /tf_static of new_stack_val_local (2026-11-30) and jo-zotac's transforms (2026-12-09).
+# base_link moved in the new URDF: velodyne at x 0.251 z 0.624 (was 0.03, 0.60), ground at z -0.454 (was -0.373).
+# Camera aim corrections (pitch_deg, yaw_fix_deg) are kept from the 2026-09 fit: the URDF has no camera pitch, the
+# fitted ones may be physical. To be re-fitted on a new-stack recording with a person.
+reflective_cluster_detector:
+  ros__parameters:
+    ground:
+      robot_ground_z: -0.454      # base_footprint in the new base_link [m]
+hivis_color_detector:
+  ros__parameters:
+    front.tx: 0.3800              # front_camera_color_optical_frame in base_link [m]
+    front.ty: -0.0116
+    front.tz: 0.2819
+    back.tx: -0.2659
+    back.ty: 0.0118
+    back.tz: 0.2821
+front_depth:
+  ros__parameters:
+    ground_z: -0.454
+    camera.tx: 0.3800
+    camera.ty: -0.0116
+    camera.tz: 0.2819
+back_depth:
+  ros__parameters:
+    ground_z: -0.454
+    camera.tx: -0.2659
+    camera.ty: 0.0118
+    camera.tz: 0.2821
+operator_tracker:
+  ros__parameters:
+    robot_ground_z: -0.454
+    imu_x: 0.1996                 # base_link -> imu_link (only used if odom_topic's child frame is imu_link)
+    imu_y: 0.0

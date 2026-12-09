@@ -26,6 +26,7 @@ class Node : public rclcpp::Node {
     int n = 0;
     for (auto* c : {&f, &k}) {
       const std::string name = n ? "back" : "front"; d(name + ".yaw_fix_deg", c->yaw_fix_deg); d(name + ".pitch_deg", c->pitch_deg);
+      d(name + ".tx", c->tx); d(name + ".ty", c->ty); d(name + ".tz", c->tz);  // colour optical centre in base_link [m]
       cam_[n].c = *c;
       cam_[n].sub = create_subscription<CompressedImage>(declare_parameter(name + ".topic", "/" + name + "_camera/camera/color/image_raw/compressed"),
         rclcpp::SensorDataQoS(), [this, n](CompressedImage::ConstSharedPtr m) { auto& q = cam_[n].im; q.push_back(m); while (q.size() > 15) q.pop_front(); drain(); });
