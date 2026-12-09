@@ -66,8 +66,11 @@ class OperatorTrackerNode : public rclcpp::Node {
           const double c = std::cos(yaw), s = std::sin(yaw);
           const double t = rclcpp::Time(m->header.stamp).seconds();
           if (!od_.empty() && t <= od_.back().first) { if (t < od_.back().first - 1.0) { od_.clear(); q_.clear(); } else return; }
-          od_.push_back({t, {m->pose.pose.position.x - c * imu_x_ + s * imu_y_,
-                             m->pose.pose.position.y - s * imu_x_ - c * imu_y_, yaw}});
+          // the imu_link offset applies only when the odometry tracks the IMU (/glim_ros/odom); none for base_link
+          // (e.g. the new stack's /glim_ros/odometry/local)
+          const bool base = m->child_frame_id == "base_link";
+          const double ix = base ? 0.0 : imu_x_, iy = base ? 0.0 : imu_y_;
+          od_.push_back({t, {m->pose.pose.position.x - c * ix + s * iy, m->pose.pose.position.y - s * ix - c * iy, yaw}});
           while (od_.size() > 100) od_.pop_front();
           drain();
         });

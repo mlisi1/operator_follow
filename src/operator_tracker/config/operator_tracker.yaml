@@ -3,7 +3,7 @@ operator_tracker:
   ros__parameters:
     odom_topic: /glim_ros/odom      # robot motion (the EKF heading is wrong in strada)
     candidates_topic: /reflective_cluster_detector/candidates
-    imu_x: 0.222                    # base_link -> imu_link, the frame GLIM tracks [m]
+    imu_x: 0.222                    # base_link -> imu_link, the frame GLIM tracks [m]; not used when the odometry's child frame is base_link
     imu_y: 0.026                    # [m]
     robot_ground_z: -0.40           # ground in base_link [m], drawing and pose height only
     accel_std: 2.0                  # walking acceleration [m/s^2]
