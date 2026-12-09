@@ -192,23 +192,26 @@ no longer becomes the edge.
   tracker's topics. It gives odom -> base_link from the tracker's GLIM poses, and starts NavigateToPose with Nav2's
   `follow_point.xml` on the first goal (again if Nav2 ends the task). It also records everything.
 - Nav2: controller_server (MPPI, curb_test's values, vx_max 1.0) and planner_server (NavFn). Costmaps hold only
-  obstacles: VLP16 plus both depth obstacle clouds, inflation 0.75 m (Nav2 wants it at least the circumscribed
-  radius 0.71 m). Then bt_navigator, then our gate. The controller output goes only to `/follow/cmd_vel_in`.
+  obstacles: VLP16 plus both depth obstacle clouds, inflation 0.80 m (at least the circumscribed radius; belt
+  footprint). Lidar obstacle min range 1.3 m (`lidar_min_range`): the 2026-09 flag, pole and fabric 0.75-1.3 m
+  behind the lidar, was marked lethal and made every turn in place fail in MPPI ("Controller patience exceeded",
+  8 times in one run). Then bt_navigator, then our gate. The controller output goes only to `/follow/cmd_vel_in`.
 - Open loop: the recorded robot trailed the operator by 5-12 m. So this checks what Nav2 and the gate would
   command at each moment, not where a robot would end up.
 
-**Results, whole strada bag** (`eval/m4_nav2_eval.py`; 114.7 s FOLLOWING, 439 goals):
+**Results, whole strada bag** (`eval/m4_nav2_eval.py`, run `eval/out/m4_nav2/strada_video`, after the flag fix; 114.7 s FOLLOWING, 547 goals):
 
 | Check | Result |
 |---|---|
 | Gated command non-zero outside FOLLOWING | 0 |
 | Gated speed over the limit (operator + 0.3) | 0 (max excess +0.000 m/s) |
 | Approach faster than the standoff rule allows | 0 |
-| Nav2 accepts a goal replaced 5 times a second | yes; 7 goals ignored as "not newer" (same stamp) |
-| Controller turns toward the goal bearing (bearing > 0.3 rad) | 64/67 |
-| Local costmap lethal under the robot centre | 0/832 updates |
+| Nav2 accepts a goal replaced 5 times a second | yes; 11 goals ignored as "not newer" (same stamp) |
+| Controller turns toward the goal bearing (bearing > 0.3 rad) | 148/258 (the rest: MPPI turning the long way round, or the bearing changing during the turn; not checked one by one) |
+| Local costmap lethal under the robot centre | 0/831 updates |
 | Depth obstacle clouds | front 2087 (median 385 points), back 2609 (median 702) |
-| Plans crossing inscribed/lethal cells | 6/137, see below |
+| Plans crossing inscribed/lethal cells | 6/183, see below |
+| Nav2 follow tasks (restarts) | 3 (18 before the flag fix); 0 "patience exceeded" |
 
 - **Plans on inscribed cells: open.** They were checked against the last published global costmap, which was
   0.5-0.8 s old. The cells lie 1.6-7 m along the plan; one was 1.9 m from the operator, the others 3-10 m. NavFn
@@ -216,9 +219,9 @@ no longer becomes the edge.
   and the check (people moving, depth marks), but that has not been proven. Next: check each plan against the costmap
   of its own time. MPPI checks the footprint against the local costmap anyway.
 - **Nav2 ends the follow task twice**, both times with the gate already at zero:
-  - 184 s: "goal outside bounds". During a hold no new goal comes, so the follow-point tree keeps replanning to the
-    last one while the rolling costmap moves away from it.
-  - 198 s: "controller patience exceeded" during a hold, with the operator behind the robot.
+  - 183 s and 229 s: "goal outside bounds". During a hold no new goal comes, so the follow-point tree keeps
+    replanning to the last one while the rolling costmap moves away from it.
+  - (Before the flag fix also "controller patience exceeded" at every turn; gone.)
   - The driver starts the task again on the next goal. A real integration has to do the same, or cancel the task
     on a hold. The goal updater now also keeps goals 1 m inside the costmap (`costmap.border_margin`).
 - Not run yet: the corridor mode inside Nav2 with curb_test's layers. That is the higher-level "balanced" mode; see
@@ -226,6 +229,7 @@ no longer becomes the edge.
 
 ## Not done / next
 
+- Video 3 (`eval/make_nav2_video.py`) shows this run, open loop.
 - Standalone in Nav2: check the 6 plans against the costmap of their own time; decide (with curb_test / the
   higher level) who cancels the Nav2 task on a hold.
 - Balanced mode: built at a higher level from our corridor mode + curb_test's layers and `edge_guard`. Agree on
