@@ -115,7 +115,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    - Who cancels the Nav2 task on a hold. Now it only restarts (`follow_nav_starter`); decide with curb_test or
      the higher level.
    - Two "goal outside bounds" ends remain (stale goal during holds).
-4. **curb_test `edge_guard`** (package `road_edge_guard`, not pushed yet). When it is pushed:
+4. **curb_test `edge_guard`**: pushed (curb_test `main` 0b76a46; `src/road_edge_guard`, `src/road_edge_msgs/msg/GuardStatus.msg`). Wire it now:
    - hold on GuardStatus STALE/LETHAL;
    - cap our speed by `/edge_guard/speed_limit`;
    - Their numbers on our strada mission came on 2026-12-09 (runs `~/curb_test/runs/elevation_20261209_155659_strada_op`
