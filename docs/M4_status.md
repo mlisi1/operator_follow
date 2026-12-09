@@ -145,9 +145,13 @@ no longer becomes the edge.
 ## Not done / next
 
 - Run it inside Nav2 on a replay: curb_test's `nav2_road.yaml` costmaps, the follow-point tree, and the MPPI
-  controller output into `cmd_vel_in`. This needs the curb_test session's replay stack. Check that Nav2 accepts a
+  controller output into `cmd_vel_in`. **Waits on Michele.** curb_test will not set it up until Michele decides the
+  balance between following and the edge layers. If agreed, use our own domain with LOCALHOST discovery and never a
+  real cmd_vel. Their earlier MPPI replay (`tools/mppi_replay.sh`) plays the bag without `/cmd_vel*`, remaps `/tf`
+  to `/tf_bag`, and takes the grid's own pose (`tools/diagnostics/pose_relay.py`) because the EKF heading is wrong. Check that Nav2 accepts a
   goal that is replaced 5 times a second, and that the planner does not cut the corridor.
-- Only strada has curb_test traversability and edges with operators in front. Curva-1219 has no curb_test run yet.
+- Only strada has been checked. curb_test now has runs of all four bags (`runs/elevation_20261207_*_paint`). Curva-1219 needs
+  a mission with locks on the workers in front, and its reference side(s).
 - The real use case (operator in front, technician behind) has not been recorded. Strada's in-front locks are the
   closest data we have.
 - The reference side is a parameter or topic, just like curb_test's. Who switches it on a real mission is open.

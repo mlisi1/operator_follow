@@ -1,9 +1,10 @@
-# M2 tracker and M3 colour: status (2026-12-03)
+# M2 tracker and M3 colour: status (2026-12-03; later findings appended below, up to 2026-12-07)
 
 Neither milestone is finished. Bags only; nothing here sends motion commands.
 
 ## Built
-- `operator_tracker`: `tracker.hpp` (no ROS), node, `tracker_offline`, 20 tests. Robot motion from GLIM.
+- `operator_tracker`: `tracker.hpp` + `people.hpp` (no ROS), node, `tracker_offline`; 34 + 14 tests (2026-12-07).
+  Robot motion from GLIM.
 - `hivis_color_detector`: largest vest-coloured patch near each candidate, 8 tests, median ~8 ms per scan.
   Camera aim correction measured on labels: front +1.2 deg, back +0.8 deg. `CandidateColors` message.
 - Colour may replace tape on an existing lock for 15 s, and stops the robot if it contradicts the signature.

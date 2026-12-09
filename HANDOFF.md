@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-07)
+# HANDOFF (2026-12-09; last work 2026-12-07)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -8,12 +8,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 |---|---|---|
 | M0 bag survey | done, with corrections | `docs/M0_bag_survey.md` |
 | M1 lidar detector | built; target (90% within 10 m) **not proven** | `docs/M1_status.md` |
-| M2 operator tracker | built; works on parts of all 3 bags; **not finished** (people: photo re-check 2026-12-07) | `docs/M2_M3_status.md` |
+| M2 operator tracker | built; works on parts of all 4 bags (curva-1219 unseen: no operator switch); **not finished** | `docs/M2_M3_status.md` |
 | M3 vest colour | built; precision gain **not measured**; IR cue waits for new bags | `docs/M2_M3_status.md` |
 | Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
 | Videos | 2 narrated videos (curva 11:38 mission; whole strada mission) | `eval/make_video.py`, `eval/make_mission_video.py` |
-| M4 Nav2 goals | built: goal + speed limit + standoff gate; replay check and closed-loop simulation on strada pass; **not run inside Nav2 yet** | `docs/M4_status.md` |
+| M4 Nav2 goals | built: goal + speed limit + standoff gate; replay check and closed-loop simulation on strada pass (also on curb_test's new edges); **not run inside Nav2 yet: waits on Michele** | `docs/M4_status.md` |
 
 ## Done on 2026-12-04 (commits on `main`)
 - `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
@@ -30,74 +30,88 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   load they are near-deterministic, not guaranteed.
 - Videos are in `eval/out/video/` (not in git; regenerate with the commands below).
 
-## Done on 2026-12-07
-- Freeze/tag asked again: no answer (Michele: the IR bags do not exist yet). No tag made. Behaviour baseline =
-  `16dc2f7`; commits since then are listed here so a frozen run can be compared.
-- `2dd633e` PeopleParams -> `people.*` in `config/operator_tracker.yaml` (output byte-identical).
-- `074f33b` Photo re-check of all 55 confirmed tracks: 3 false (taped static objects at 13-17 m in curva). Motion
-  now from averaged observations; 52 tracks, strada recall unchanged. Regression tests from real data
-  (`test/data/`). Rejected: range-scaled motion threshold (lost real workers). Details in `docs/M2_M3_status.md`.
-- `fc925da` Strada 92.5 s explained: the operator walked past `max_range` 15 m of a robot that was not following
-  (also 151.7 s). LOST_HOLD reason now gives the last range.
-- `dfc8f08` Back depth uses the whole camera view (flag may move between bags, Michele). No effect where the lidar
-  sees; strada unchanged.
-
-- Michele labelled curva-1219 (4 people). First numbers on unseen data: confirmed recall 396/405 within 10 m,
-  546/578 overall. Id switch found (orange worker -> yellow operator) and fixed (`994e0e9`: new id when a track
-  loses confirmation). Operator lock: no switch, correct stop beside a second worker (the >1 m errors are label/photo mismatch).
-- Michele: no freeze needed; colour-only restart left to us: kept off (a wrong lock-on is worse than a stop).
-- New bag `prato-curva-1219_2026-09-24_essential` (12:19, 311 s, autonomous mission with operators) stripped for both
-  sessions; zips deleted (11:57 zip = existing prato-curva). No IR images, emitter always on. First run on unseen
-  data: see `docs/M2_M3_status.md` (end). Detections in `eval/out/depth/prato-curva-1219/`, cache in `eval/out/labels/`.
-
-- M4 (`src/follow_goal_updater`, see `docs/M4_status.md`):
-  - What it does: goal on the corridor 0.79 m from the reference edge, `follow_dist` 2.5 m behind the operator;
-    standoff 1.5 m; never on lethal or unknown cells; hold when the operator is behind; speed limit = operator + 0.3.
-  - Gate: `cmd_vel_in` -> `cmd_vel_gated`, zero unless FOLLOWING. The tracker now publishes `~/operator_velocity`.
-  - Tests: 24 gtests plus a ROS smoke test, which found the YAML not applied under a namespace (fixed: `/**/` key).
-  - Strada replay check: 0 violations. Closed-loop simulation: never below the standoff, never over the speed
-    limit, never on lethal cells, about 0.8 m from the edge.
-  - Limit found: the 10 m traversability window keeps goals within about 5 m ahead.
+## Done on 2026-12-07 (all pushed; behaviour baseline before this day = `16dc2f7`)
+- No freeze/tag: Michele said none is needed.
+- Tracker and people:
+  - `2dd633e` PeopleParams -> `people.*` in `config/operator_tracker.yaml` (output byte-identical).
+  - `074f33b` Photo re-check of all 55 confirmed tracks: 3 false (taped static objects). Motion is now measured from
+    averaged observations; 52 tracks remain. Real-data regression tests in `test/data/`.
+  - `fc925da` LOST_HOLD reason gives the last range (strada 92.5 s: operator past `max_range`).
+  - `dfc8f08` Back depth uses the whole camera view (the flag may move between bags).
+  - `994e0e9` A people track gets a new id when it loses confirmation (curva-1219 id switch fixed).
+  - `765c8c8` Resume only with the candidate in front of the robot; vest colour may separate two taped people.
+  - `81b3335` Static taped objects (posts) never resume the lock and are not rivals.
+  - `18c895d` Standing handshake: an operator who does not move may lock with tape + vest colour + person height.
+  - `7c52cfe` The tracker publishes `~/operator_velocity`.
+  - `492f846`, `c3b3495` Track-end drift: two rules measured, both rejected (see "Tried and rejected").
+- New unseen bag `prato-curva-1219` (`045beea`), labelled by Michele (`062411d`):
+  - confirmed recall 396/405 within 10 m;
+  - operator lock: no switch.
+  - `a258416`, `cca4a20` Labels with no lidar points under them are reported apart: photo/lidar mismatch, not
+    tracker errors.
+- `f1972f6` Use case corrected by Michele: the operator walks IN FRONT; the hi-vis person behind the robot in the
+  bags is a safety technician.
+- `4545fe7` Label tool shows a reference photo per id.
+- M4 (`src/follow_goal_updater`, `docs/M4_status.md`):
+  - `2711b0b` Goal on the corridor 0.79 m from the reference edge, 2.5 m behind the operator.
+    - Standoff 1.5 m; never on lethal or unknown cells; hold when the operator is behind.
+    - Speed limit = operator speed + 0.3 m/s.
+    - Gate: `cmd_vel_in` -> `cmd_vel_gated`, zero unless FOLLOWING.
+  - Checks: 24 gtests; a ROS smoke test; a replay check (`eval/m4_eval.py`); a closed-loop simulation
+    (`eval/m4_sim.py`). 0 violations.
+  - `19e66cd` Re-run on curb_test's new edges (curb foot): still 0 violations.
+  - Limit: curb_test's 10 m grid keeps goals within about 5 m ahead.
 
 ## Next session
-0. **Use case (Michele, 2026-12-07):** the robot follows an operator walking IN FRONT; in the bags the hi-vis
-   person behind the robot is a safety technician. Front handshake zone stays; locks on the technician are only a
-   stress test. Real-scenario recordings are needed (ask Michele).
-1. (Checked 2026-12-07: the "lock on a sign pole" at curva-1219 35.6-37.1 s was a label/photo mismatch: no lidar
-   points at the labels, the track had them.)
-2. Ask Michele about curva-1219 labels: id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange
-   vest + jeans = id 3?); and classes for the 4 ids (meta file has none). Never edit labels ourselves.
-3. Photographer false track (curva-1219 70-75 s, tape-only) and track-end drift onto plain people (strada 262 s,
-   curva-1219 175 s). An early unconfirm after 2.5 s seen without a cue was tried and rejected: it splits still
-   workers. See the end of `docs/M2_M3_status.md`. Displacement from the last tape position was measured too: it trims only strada 262 s and
-   may hit real walkers; not built.
-4. **When bags with infrared images arrive** (alternating emitter + infra1 image topic): M0-style checks, then the
-   pipeline, then the IR emitter on/off cue (M3). Strip new bags with curb_test's `tools/filter_bag.py` +
-   `essential_topics.txt` plus our metadata topics (list: `bags/prato-curva-1219_2026-09-24_essential.topics.txt`),
-   ask the curb_test session first, `ros2 bag reindex`, check counts, then delete the zip (Michele's rule).
-5. Look at the people markers in RViz (`eval/run_demo.sh 3`) - Michele.
-6. M4 inside Nav2 on a replay: curb_test's costmaps plus the follow-point tree, with the MPPI output into
-   `/follow/cmd_vel_in`. Ask the curb_test session first; they own the Nav2 replay stack. See the
-   "Not done / next" section of `docs/M4_status.md`.
+1. **Ask Michele the open questions below.** Everything that is left waits on them or on new bags.
+   - Most useful first: may we run M4 inside Nav2 on a replay?
+   - If yes, do it as described in `docs/M4_status.md` ("Not done / next"):
+     - first read curb_test's `tools/mppi_replay.sh` and `src/nav2_road_layers/launch/costmaps.launch.py`;
+     - use our own ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST;
+     - bag played without `/cmd_vel*`, and the controller output remapped to `/follow/cmd_vel_in`;
+     - never a real cmd_vel.
+2. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
+   - First, M0-style checks. Then the whole pipeline. Then the IR emitter on/off cue (M3).
+   - To strip a new bag:
+     - ask the curb_test session which topics they need;
+     - run curb_test's `tools/filter_bag.py` with `essential_topics.txt` plus our metadata topics (list in
+       `bags/prato-curva-1219_2026-09-24_essential.topics.txt`);
+     - `ros2 bag reindex`, check the message counts, then delete the zip (Michele's rule).
+   - If they show the real use case (operator in front), re-run the M4 checks on them too. A curb_test run of the
+     bag is needed for that.
+3. **Optional, no new data needed:** run the M4 checks on curb_test's `120120_c1219_paint` run. This needs a
+   mission there:
+   - `mission.py prato-curva-1219 ...` with locks on the workers in front of the robot;
+   - curb_test's reference side(s) for that bag (ask them).
+4. Track-end drift onto plain people (strada 262 s, curva-1219 70-75 s photographer, 93-96 s). Two rules were
+   rejected; revisit only with more labelled bags.
+5. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
 
 ## Open questions for Michele
-- M4 inside Nav2 (a replay with curb_test's costmaps and the follow-point tree): curb_test will not set it up or OK
-  it on their domains until Michele decides the balance between following and the edge layers. Ask Michele. If
-  agreed: use our own ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST, never a real cmd_vel. Read
-  curb_test's `tools/mppi_replay.sh` and `src/nav2_road_layers/launch/costmaps.launch.py` first.
-- curb_test's new edges (curb foot; paint/gutter no longer the edge): M4 checks re-run on the new strada runs,
-  0 violations (`docs/M4_status.md`). New reference runs: `runs/elevation_20261207_{115647_strada_paint,
-  121229_strada_paintb,115136_c1157_paint,115409_c1138_paint,120120_c1219_paint}`. Open for Michele (curb_test):
-  on 11:57 107-131 s the right edge is the far side of a flush footpath, so the corridor would be on the footpath.
-- Is Nav2 the place to combine with curb_test? That is our reading. Michele only said to combine both.
+- **Nav2 replay for M4:** curb_test will not set it up or OK it on their domains until Michele decides the balance
+  between following and the edge layers. Is Nav2 the place to combine the two? That is our reading; Michele only
+  said "combine both".
+- **Footpath on 11:57 (from curb_test):** at 107-131 s the right edge is the far side of a flush footpath, so the
+  corridor (and the follow goal, which trusts the edge) would be on the footpath.
+- **Recordings:** IR bags (alternating emitter + infra1 images). A real-scenario recording: operator in front,
+  technician behind, crossings, handshake.
+- **curva-1219 labels:** id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange vest + jeans =
+  id 3?). Vest classes for the 4 ids (the meta file has none). Never edit labels ourselves.
+- Who switches the reference side (left/right) on a real mission? Today it is a parameter or topic, as in curb_test.
 
 ## What Michele said on 2026-12-07
 - IR bags: not ready yet.
-- Strada labels at 203.1 / 209.5 s: "I may have mislabeled them" (labels still not edited by us; the clean copy
-  leaves them out).
+- No parameter freeze needed. Colour-only restart: "if you think it can improve all, go on" (we kept it off).
+- Labels are imperfect: photo and lidar do not always agree, and the orange workers' ids may be mixed. Strada
+  203.1 / 209.5 s "I may have mislabeled them".
 - The flag may have moved between one bag and another.
+- New full bags: strip them next to the others with what both sessions need (ask the curb_test session), then
+  delete the original zip.
+- Use case: in the bags the robot drove itself and the safety technician walked behind it. In the final use case
+  the robot follows an operator walking in front of it.
+- "Do everything you can do without the new bags" (done: M4 and the drift study).
 
-## What Michele said this session (2026-12-04)
+## What Michele said on 2026-12-04
 - Blind wedge = flag/pole. Rear-camera depth work approved.
 - New bags with infrared topics will come. Orange vs yellow is not a priority now (nice to have later).
 - Use the front camera depth too, for redundancy.
@@ -106,6 +120,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   commands where we follow multiple operators" was read as the strada bag (remote-controlled, 265 s); not confirmed.
 
 ## Decisions and why
+- M4 follows forward only: the operator behind the robot means hold, never turn around. The gate is the last word:
+  zero unless FOLLOWING with a fresh pose; never closer than the standoff.
+- Colour-only restart of the lock stays off (Michele left it to us): a wrong lock-on is worse than a stop.
 - Robot motion comes from GLIM, not the EKF: the EKF heading is wrong in strada.
 - Colour never starts or resumes the operator lock. It can replace tape for 15 s, and a wrong colour stops the robot.
 - Two people with tape near the lost operator: no automatic restart.
@@ -122,6 +139,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ## Tried and rejected
 - Early unconfirm of people after 25 observations within 10 m with no cue (drift fix): it split still workers
   whose tape was hidden for 4.4 s (2026-12-07).
+- Unconfirm on displacement from the last tape position (drift fix): measured only. It trims strada 262 s, misses
+  both curva-1219 drifts and may hit real walkers (2026-12-07).
+- Range-scaled motion threshold for confirming people: it lost real distant workers (2026-12-07).
 - "Pale yellow" HSV rule for sunlit vests: the vest is near white (S ~20); the rule made orange vests ambiguous.
 - "Depth supplies the shape" for lidar clusters that fail the shape test: only ~15 cases per bag, not worth it.
 - Fixed torso box for colour: camera aim was about 1 degree off, so it missed yellow vests. Now the largest patch.
@@ -151,7 +171,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 
 ## Commands
 ```
-cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && colcon build && source install/setup.bash
+cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && source /home/elechim/curb_test/install/setup.bash && colcon build && source install/setup.bash
+colcon test && colcon test-result                                                            # 122 C++ tests in all
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
 ./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 14 tests
 ./build/follow_goal_updater/test_follow_goal                                                 # 24 tests (build with curb_test/install sourced for corridor goals)
@@ -163,21 +184,23 @@ python3 tracker_input.py <bag_dir> out/depth/<name>/candidates out/depth/<name>/
 python3 people_eval.py <in.txt> out/labels/<name>_cache.npz [labels.csv ...] [--sheet out.jpg]
 python3 m2_eval.py <in.txt> <cache.npz> <labels.csv> <id> <t_lock> [zone_x_min=..]
 python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/mission/strada "48:12,16,-1.9,1.1" "104:12,16,-0.7,2.3" "184:5,8,2,5" "245:-3,-1,1,3"
-python3 m4_eval.py /home/elechim/curb_test/runs/elevation_20261207_104118_strada_curb10 prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_goals
-python3 m4_sim.py  /home/elechim/curb_test/runs/elevation_20261207_104118_strada_curb10 prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_sim
-#   (out/m4/strada.states: mission.py ... out/m4/strada with the 4 strada locks above)
+python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada <the 4 strada locks above>   # -> out/m4/strada.states
+R=/home/elechim/curb_test/runs/elevation_20261207_115647_strada_paint      # curb_test's current reference run (older: ..._104118_strada_curb10)
+python3 m4_eval.py $R prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_goals   # switch_t=172 default
+python3 m4_sim.py  $R prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_sim
 python3 make_video.py out/video/operator_follow_mission.mp4                   # ~105 s, piper voice en_US-lessac
 python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # ~117 s
 python3 depth_review.py <bag_dir> <cand_bag> <out.jpg> [n] --cam=front|back; python3 rear_depth_survey.py <bag_dir> <out> t...
 python3 lidar_blind.py <bag_dir> t1 t2 ...; python3 people_missed.py <in.txt> <cache.npz> <out.jpg>
 ```
-Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`; new: prato-curva-1219, unlabelled). Detections with front/back depth:
-`eval/out/depth/{prato-strada,prato-curva,prato-curva-1138}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
+Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`: prato-strada, prato-curva, prato-curva-1138, prato-curva-1219).
+curb_test runs with traversability + edges: `/home/elechim/curb_test/runs/elevation_20261207_*_paint*` (one per bag).
+Detections with front/back depth: `eval/out/depth/{prato-strada,prato-curva,prato-curva-1138,prato-curva-1219}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
 Everything in `eval/out/` can be regenerated.
 
 ## Running jobs
-None of ours at handoff. Replays and road_edge_perception nodes on ROS domain 73 belong to the curb_test session:
-leave them alone.
+None of ours at handoff (checked 2026-12-09). ROS domains 73-76 belong to the curb_test session: never run there.
+Our replays use domain 62 (`run_demo.sh`), the detectors one domain per parallel run (`run_detector.sh`).
 
 ## Git
 Branch `main`, private remote https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/`, `eval/out/` are
