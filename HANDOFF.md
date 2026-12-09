@@ -91,7 +91,14 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
    when it is pushed, make the goal updater hold on GuardStatus STALE/LETHAL and cap our speed by
    `/edge_guard/speed_limit`. Read their numbers for the guard on our strada mission (asked). Do not build the
    balanced mode ourselves: it is the higher level's job.
-3. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
+3. **New-stack bags on KINGSTON** (`/media/elechim/KINGSTON`, read-only; from jo-zotac-94, 2026-12-09; no hi-vis operator
+   known). Wait for jo-zotac-94's "done" (benchmarks running). Read them in place (stored zips: a seekable reader like
+   jo's `zipslice.py`, copy in our scratchpad); never copy or strip them.
+   - Does the D456 emitter alternate in infra1 (the IR cue blocker)?
+   - VLP-16 intensity in calibrated mode on the new stack.
+   - `new_stack_bags/20261130_135037_new_stack_val_local` 72-81 s: a real object (person?) stopped Nav2. Look at
+     it with our detectors.
+4. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
    - First, M0-style checks. Then the whole pipeline. Then the IR emitter on/off cue (M3).
    - To strip a new bag:
      - ask the curb_test session which topics they need;
@@ -99,10 +106,10 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
        `bags/prato-curva-1219_2026-09-24_essential.topics.txt`);
      - `ros2 bag reindex`, check the message counts, then delete the zip (Michele's rule).
    - If they show the real use case (operator in front), run the M4 checks and the Nav2 replay on them too.
-4. Optional: a mission on prato-curva-1219 (locks on workers in front) for the M4 checks and the Nav2 replay.
-5. Track-end drift onto plain people (strada 262 s, curva-1219 70-75 s photographer, 93-96 s). Two rules were
+5. Optional: a mission on prato-curva-1219 (locks on workers in front) for the M4 checks and the Nav2 replay.
+6. Track-end drift onto plain people (strada 262 s, curva-1219 70-75 s photographer, 93-96 s). Two rules were
    rejected; revisit only with more labelled bags.
-6. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
+7. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
 
 ## Open questions for Michele
 - Video: the existing two stay valid. A new one of the Nav2 replay would be open loop (commands shown, robot as
