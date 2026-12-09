@@ -56,7 +56,7 @@ def main():
         side = 1 if t - t0 < switch else 0
         ev = e[side] if abs(e[side, 0] - t) < 0.3 else np.zeros(8)
         H, W = cls[i].shape
-        lines.append('F %.4f %.4f %.4f %.4f %d %.4f %.6f %.6f %.6f %d %.4f %.4f %.6f %.4f %.4f %.4f %d %d\n' % (
+        lines.append('F %.6f %.9f %.9f %.6f %d %.6f %.9f %.9f %.9f %d %.9f %.9f %.9f %.9f %.9f %.6f %d %d\n' % (
             t, ox, oy, sp, int(ev[1]), ev[2], ev[4], ev[5], ev[6], side, p[1], p[2], p[3], org[i][0], org[i][1], res, W, H))
         lines.append(''.join('0123'[min(max(int(v), 0), 3)] for v in cls[i].ravel()) + '\n')
         rows.append(dict(i=i, t=t - t0, ox=ox, oy=oy, sp=sp, side=side, e=ev, p=p))

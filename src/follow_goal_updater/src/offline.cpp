@@ -3,7 +3,8 @@
 //   F t opx opy op_speed valid conf a b c side  rx ry ryaw  gx0 gy0 res W H
 //   <W*H digits: traversability class per cell, row-major (iy*W + ix): 0 road, 1 degraded, 2 lethal, 3 unknown>
 // op*: operator in the robot frame; edge in the robot frame; r*: robot pose in the grid frame; g*: grid origin.
-// optional args: key=value for Params (follow_dist, standoff, edge_offset, min_edge_conf, unknown_unsafe).
+// optional args: key=value for Params (use_corridor, follow_dist, standoff, edge_offset, min_edge_conf, unknown_unsafe).
+// use_corridor defaults to 1 here (the M4 corridor checks); 0 gives the standalone mode.
 // stdout per frame: "t hold x y yaw on_corridor operator_offroad speed_limit | reason" (goal in the robot frame).
 // A line "G vx wz following fresh hold opx opy speed_limit" asks the velocity gate: stdout "vx wz | why".
 // Output is flushed per answer, so a driver may run it step by step (eval/m4_sim.py).
@@ -15,12 +16,13 @@
 #include "follow_goal_updater/follow_goal.hpp"
 
 int main(int argc, char** argv) {
-  fgu::Params P;
+  fgu::Params P; P.use_corridor = true;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i]; const auto e = a.find('='); if (e == std::string::npos) continue;
     const std::string k = a.substr(0, e); const double v = std::atof(a.c_str() + e + 1);
     if (k == "follow_dist") P.follow_dist = v; else if (k == "standoff") P.standoff = v;
     else if (k == "edge_offset") P.edge_offset = v; else if (k == "min_edge_conf") P.min_edge_conf = v;
+    else if (k == "use_corridor") P.use_corridor = v != 0;
     else if (k == "unknown_unsafe") P.unknown_unsafe = v != 0;
     else { std::cerr << "unknown param " << k << "\n"; return 1; }
   }

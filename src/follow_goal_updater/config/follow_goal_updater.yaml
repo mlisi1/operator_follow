@@ -2,16 +2,20 @@
 /**/follow_goal_updater:          # any namespace (the launch file uses /follow)
   ros__parameters:
     use_sim_time: true
+    mode: standalone             # standalone: straight-line goal, obstacles from Nav2's costmaps only (no road edges);
+                                 # corridor: goal on curb_test's corridor (for a higher-level integration with curb_test)
     rate: 5.0                    # goal / speed-limit updates [Hz]
     tracker_ns: /operator_tracker
     global_frame: odom           # Nav2 global frame of the goals (curb_test nav2_road.yaml: odom)
     base_frame: base_link
-    edges_topic: /edge_tracker/edges
+    edges_topic: /edge_tracker/edges           # corridor mode only
     costmap_topic: /global_costmap/costmap
     costmap:
+      border_margin: 1.0         # cells this close to the costmap border count as outside (unknown) [m]
       lethal_min: 99             # OccupancyGrid value >= this is unsafe for a goal (99 inscribed, 100 lethal) [0-100]
     unknown_unsafe: true         # unknown / outside the costmap is unsafe for a goal
-    reference_side: right        # left / right, as curb_test's edge_pref; runtime: ~/reference_side (std_msgs/String)
+    reference_side: right        # corridor mode: initial side (left / right); curb_test owns it, see the next line
+    reference_side_topic: /global_costmap/global_costmap/edge_pref/reference_side   # curb_test's edge_pref runtime topic
     edge_offset: 0.79            # edge -> robot centre: 0.39 half width + 0.40 offset (curb_test) [m]
     min_edge_conf: 0.5           # below: no corridor, straight-line goal [-]
     edge_timeout: 0.6            # edges older than this are ignored [s]

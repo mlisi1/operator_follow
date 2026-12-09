@@ -10,6 +10,12 @@
 // safe pose along the edge. Without a confident edge, the goal lies on the straight line to the operator (the
 // costmaps still keep the robot on the road).
 //
+// Two modes (Michele, 2026-12-09; operator_follow stays a node of its own, any balance with curb_test is made at a
+// higher level):
+//   standalone (use_corridor = false, the default): edges are ignored; the goal lies on the straight line to the
+//     operator; obstacle avoidance comes from Nav2's obstacle costmaps (lidar + depth). No road / off-road notion.
+//   corridor (use_corridor = true): the goal on curb_test's corridor, as described above.
+//
 // Gate: the hard limit between Nav2 and the base. Zero unless FOLLOWING with a fresh operator pose and no hold;
 // speed at most the operator's speed plus a margin; no approach that would bring the robot inside the standoff.
 #pragma once
@@ -22,6 +28,7 @@
 namespace fgu {
 
 struct Params {
+  bool use_corridor = false;     // false: standalone (straight line, edges ignored); true: corridor mode
   double follow_dist = 2.5;      // goal this far behind the operator, along the corridor [m]
   double standoff = 1.5;         // never closer than this to the operator [m]
   double edge_offset = 0.79;     // reference edge -> robot centre (0.39 half width + 0.40, curb_test) [m]
@@ -120,8 +127,8 @@ inline Goal computeGoal(P2 op, double op_speed, const Edge& edge, const CostFn& 
   auto unsafe = [&](double x, double y) { const Cell c = cost ? cost(x, y) : SAFE; return c == UNSAFE || (c == UNKNOWN && P.unknown_unsafe); };
   const double d_op = std::hypot(op.x, op.y);
   if (d_op < P.standoff) { g.reason = "operator inside the standoff"; return g; }
-  const auto L = corridor(edge, P);
-  g.operator_offroad = beyondEdge(op, edge, P) || ringLethal(op, cost, P);
+  const auto L = P.use_corridor ? corridor(edge, P) : std::vector<P2>{};
+  g.operator_offroad = P.use_corridor && (beyondEdge(op, edge, P) || ringLethal(op, cost, P));
   std::function<P2(double, double*)> point; double s_g, s_min;
   if (L.size() >= 2) {
     g.on_corridor = true;
@@ -143,7 +150,7 @@ inline Goal computeGoal(P2 op, double op_speed, const Edge& edge, const CostFn& 
   if (p.x < 0) { g.reason = "goal behind the robot"; return g; }
   g.hold = false; g.x = p.x; g.y = p.y; g.yaw = yaw;
   g.reason = g.operator_offroad ? "operator off the road: goal stays on the corridor"
-             : g.on_corridor ? "on the corridor" : "no confident edge: straight line";
+             : g.on_corridor ? "on the corridor" : P.use_corridor ? "no confident edge: straight line" : "straight line";
   return g;
 }
 

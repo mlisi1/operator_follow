@@ -1,9 +1,34 @@
-# M4: follow goal and Nav2 integration (status 2026-12-07)
+# M4: follow goal and Nav2 integration (status 2026-12-09)
 
-Built and checked offline and in a simulation. **Not yet run inside Nav2.** No Nav2 replay with the behavior tree
-has been run yet, and nothing has driven a robot.
+Built and checked offline, in a simulation, and (standalone mode, 2026-12-09) **inside Nav2 on a bag replay**
+(open loop: the robot moves as recorded). Nothing has driven a robot.
 
-## What it does
+## Two modes (Michele, 2026-12-09)
+
+operator_follow and curb_test stay **separate nodes**. Any balance between following and the road edge is made at a
+higher level. The two sessions agree on the interfaces (see "Interface with curb_test" below).
+
+- `mode: standalone` (the default): the goal lies on the straight line to the operator, `follow_dist` behind them.
+  Road edges are ignored and there is no "off the road" check. Obstacle avoidance comes from Nav2's obstacle-only
+  costmaps (VLP16 + both D456 depth clouds; `config/nav2_standalone.yaml`), so the robot may follow onto grass or a
+  sidewalk. The standoff, the forward-only hold, the speed limit and the gate are the same as in the corridor mode.
+- `mode: corridor`: everything described below. The reference side follows curb_test's edge_pref runtime topic
+  (`reference_side_topic`, default `/global_costmap/global_costmap/edge_pref/reference_side`, transient local).
+  operator_follow never sets the side: curb_test owns it.
+- Recognition with several people: unchanged and confirmed by Michele. Only people inside the handshake zone block a
+  lock; while following, two candidates in the gate mean AMBIGUOUS (stop).
+- The depth nodes can publish an obstacle cloud (`obstacles.enabled`, off by default). It holds every 8th pixel,
+  1-6 m away, 0.15-1.8 m above that frame's ground, in base_link.
+- The offline binary (`follow_goal_offline`) defaults to corridor mode (`use_corridor=1`) so the corridor checks below
+  are unchanged. Pass `use_corridor=0` for standalone.
+
+**Interface with curb_test (proposed by curb_test on 2026-12-09, agreed by us; not built yet).** The chain for the
+balanced mode: goal -> Nav2 -> velocity_smoother -> our gate (`/follow/cmd_vel_in` -> `/follow/cmd_vel_gated`) ->
+curb_test's `edge_guard` (guard mode: lethal / edge gap / speed for the road seen / stale input) -> base. Our gate
+decides who and when; their guard is the last geometric check. Open points: Twist vs TwistStamped for the whole chain
+(ours defaults to stamped), and a machine-readable allowed speed and reason code on the guard's `~/status`.
+
+## What it does (corridor mode)
 
 Package `src/follow_goal_updater`:
 - `include/follow_goal_updater/follow_goal.hpp`: the pure C++ core (no ROS), with tests.
@@ -56,7 +81,8 @@ relative names, and nothing on the robot listens to `cmd_vel_gated`.
 
 ## Tests
 
-`test_follow_goal` has 24 gtests:
+`test_follow_goal` has 28 gtests (4 for the standalone mode: edges ignored, follows onto grass, steps back from an
+obstacle, never inside the standoff and holds when the operator is behind):
 - corridor offset for straight and curved edges, left and right;
 - the goal is never inside the standoff (grid sweep of operator positions);
 - holds: operator close, inside the standoff, behind; no safe pose;
@@ -134,24 +160,68 @@ no longer becomes the edge.
   from the edge; closest goal 2.50 m from the operator.
 - One "goal on unknown" in the repeat run was an evaluation artefact: the offline binary printed goals to 1 mm, and
   that moved one goal across a 5 cm cell boundary. It now prints 1 µm, and the violation is gone.
+- 2026-12-09: the stored `115647` output still came from the 1 mm version. Re-run at full precision, it showed the
+  same kind of artefact on the input side: `m4_eval.py` sent the robot pose and grid origin rounded to 0.1 mm, and a
+  goal 30 µm from a cell boundary (149.6 s) fell into the next cell, which is unknown. The inputs are now printed to
+  1 nm. Both runs: 0 violations (the 2026-12-07 code gives the same result, so the modes change did not alter it).
+  `m4_sim.py` still rounds its inputs to 0.1 mm; this affects the goals only, not its checks of the simulated robot.
 - **Simulation:** the same as before. Never below the standoff (closest 2.14 m), never over the speed limit, never
   on lethal cells, never moving outside FOLLOWING. Median distance to the edge 0.80-0.99 m.
   - Exception: in the repeat run, segment 3 (the technician behind, in a junction) has mostly straight-line goals
     (42 of 61 goal steps), with a median of 1.41 m from the edge.
-- Known limit, reported by curb_test (open for Michele): on 11:57, 107-131 s, the right edge is the far side of a
+- Known limit, reported by curb_test (Michele, 2026-12-09: curb_test's problem): on 11:57, 107-131 s, the right edge is the far side of a
   flush footpath. The corridor there would put the robot on the footpath. Not checked against our locks (no curb_test run
   of 11:57 has been used for M4). The follow goal trusts the edge, so it inherits this.
 
+## Standalone mode inside Nav2 on a replay (2026-12-09, `eval/m4_nav2.sh`)
+
+**Setup** (`eval/m4_nav2.sh`, `launch/nav2_standalone_replay.launch.py`, `config/nav2_standalone.yaml`):
+- Own domain 63, LOCALHOST discovery.
+- The bag is played without its `/tf`, `/cmd_vel*` and costmaps.
+- `eval/m4_nav2_driver.py` plays back the strada mission (the 4 manual locks, `eval/out/m4/strada.states`) as the
+  tracker's topics. It gives odom -> base_link from the tracker's GLIM poses, and starts NavigateToPose with Nav2's
+  `follow_point.xml` on the first goal (again if Nav2 ends the task). It also records everything.
+- Nav2: controller_server (MPPI, curb_test's values, vx_max 1.0) and planner_server (NavFn). Costmaps hold only
+  obstacles: VLP16 plus both depth obstacle clouds, inflation 0.75 m (Nav2 wants it at least the circumscribed
+  radius 0.71 m). Then bt_navigator, then our gate. The controller output goes only to `/follow/cmd_vel_in`.
+- Open loop: the recorded robot trailed the operator by 5-12 m. So this checks what Nav2 and the gate would
+  command at each moment, not where a robot would end up.
+
+**Results, whole strada bag** (`eval/m4_nav2_eval.py`; 114.7 s FOLLOWING, 439 goals):
+
+| Check | Result |
+|---|---|
+| Gated command non-zero outside FOLLOWING | 0 |
+| Gated speed over the limit (operator + 0.3) | 0 (max excess +0.000 m/s) |
+| Approach faster than the standoff rule allows | 0 |
+| Nav2 accepts a goal replaced 5 times a second | yes; 7 goals ignored as "not newer" (same stamp) |
+| Controller turns toward the goal bearing (bearing > 0.3 rad) | 64/67 |
+| Local costmap lethal under the robot centre | 0/832 updates |
+| Depth obstacle clouds | front 2087 (median 385 points), back 2609 (median 702) |
+| Plans crossing inscribed/lethal cells | 6/137, see below |
+
+- **Plans on inscribed cells: open.** They were checked against the last published global costmap, which was
+  0.5-0.8 s old. The cells lie 1.6-7 m along the plan; one was 1.9 m from the operator, the others 3-10 m. NavFn
+  never plans through inscribed cells of its own map, so this is most likely the map changing between the planning
+  and the check (people moving, depth marks), but that has not been proven. Next: check each plan against the costmap
+  of its own time. MPPI checks the footprint against the local costmap anyway.
+- **Nav2 ends the follow task twice**, both times with the gate already at zero:
+  - 184 s: "goal outside bounds". During a hold no new goal comes, so the follow-point tree keeps replanning to the
+    last one while the rolling costmap moves away from it.
+  - 198 s: "controller patience exceeded" during a hold, with the operator behind the robot.
+  - The driver starts the task again on the next goal. A real integration has to do the same, or cancel the task
+    on a hold. The goal updater now also keeps goals 1 m inside the costmap (`costmap.border_margin`).
+- Not run yet: the corridor mode inside Nav2 with curb_test's layers. That is the higher-level "balanced" mode; see
+  "Interface with curb_test".
+
 ## Not done / next
 
-- Run it inside Nav2 on a replay: curb_test's `nav2_road.yaml` costmaps, the follow-point tree, and the MPPI
-  controller output into `cmd_vel_in`. **Waits on Michele.** curb_test will not set it up until Michele decides the
-  balance between following and the edge layers. If agreed, use our own domain with LOCALHOST discovery and never a
-  real cmd_vel. Their earlier MPPI replay (`tools/mppi_replay.sh`) plays the bag without `/cmd_vel*`, remaps `/tf`
-  to `/tf_bag`, and takes the grid's own pose (`tools/diagnostics/pose_relay.py`) because the EKF heading is wrong. Check that Nav2 accepts a
-  goal that is replaced 5 times a second, and that the planner does not cut the corridor.
+- Standalone in Nav2: check the 6 plans against the costmap of their own time; decide (with curb_test / the
+  higher level) who cancels the Nav2 task on a hold.
+- Balanced mode: built at a higher level from our corridor mode + curb_test's layers and `edge_guard`. Agree on
+  Twist vs TwistStamped and the guard's status format with curb_test first.
 - Only strada has been checked. curb_test now has runs of all four bags (`runs/elevation_20261207_*_paint`). Curva-1219 needs
   a mission with locks on the workers in front, and its reference side(s).
 - The real use case (operator in front, technician behind) has not been recorded. Strada's in-front locks are the
   closest data we have.
-- The reference side is a parameter or topic, just like curb_test's. Who switches it on a real mission is open.
+- Reference side: curb_test owns it (Michele, 2026-12-09); corridor mode follows its edge_pref topic.

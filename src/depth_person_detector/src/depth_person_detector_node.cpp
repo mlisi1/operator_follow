@@ -12,6 +12,8 @@
 #include "depth_person_detector/depth_person.hpp"
 #include "sensor_msgs/msg/compressed_image.hpp"
 #include "sensor_msgs/msg/image.hpp"
+#include "sensor_msgs/msg/point_cloud2.hpp"
+#include "sensor_msgs/point_cloud2_iterator.hpp"
 using operator_follow_msgs::msg::CandidateColors; using operator_follow_msgs::msg::OperatorCandidate;
 using operator_follow_msgs::msg::OperatorCandidateArray; using sensor_msgs::msg::CompressedImage;
 
@@ -50,6 +52,11 @@ class Node : public rclcpp::Node {
     wait_ = declare_parameter("max_wait", 0.15); frame_ = declare_parameter("frame_id", std::string("base_link"));
     pub_c_ = create_publisher<OperatorCandidateArray>("~/candidates", 10);
     pub_k_ = create_publisher<CandidateColors>("~/colors", 10);
+    // optional obstacle cloud for Nav2's obstacle costmaps (standalone following); off by default
+    obstacles_ = declare_parameter("obstacles.enabled", false);
+    i("obstacles.step", O_.step); d("obstacles.min_range", O_.min_range); d("obstacles.max_range", O_.max_range);
+    d("obstacles.min_h", O_.min_h); d("obstacles.max_h", O_.max_h);
+    if (obstacles_) pub_o_ = create_publisher<sensor_msgs::msg::PointCloud2>("~/obstacles", rclcpp::SensorDataQoS());
     sub_rgb_ = create_subscription<CompressedImage>(declare_parameter("color_topic", std::string("/back_camera/camera/color/image_raw/compressed")),
       rclcpp::SensorDataQoS(), [this](CompressedImage::ConstSharedPtr m) { rgb_.push_back(m); while (rgb_.size() > 15) rgb_.pop_front(); drain(); });
     const auto fmt = declare_parameter("depth_format", std::string("bag_gzip"));  // bag_gzip | raw
@@ -94,7 +101,9 @@ class Node : public rclcpp::Node {
     cv::Mat im; if (b) im = cv::imdecode(b->data, cv::IMREAD_REDUCED_COLOR_2);
     hcd::Camera c = cam_; c.width = j.z.cols; c.height = j.z.rows;
     if (j.z.cols != cam_.width) { const double s = double(j.z.cols) / cam_.width; c.fx *= s; c.fy *= s; c.cx *= s; c.cy *= s; }
-    const auto ks = dpd::detect(j.z, im, c, P_);
+    double ground = P_.ground_z;
+    const auto ks = dpd::detect(j.z, im, c, P_, &ground);
+    if (obstacles_) publishObstacles(j.h, dpd::obstaclePoints(j.z, c, O_, ground));
     OperatorCandidateArray a; a.header = j.h; a.header.frame_id = frame_;
     CandidateColors k; k.header = a.header;
     for (const auto& q : ks) {
@@ -108,7 +117,15 @@ class Node : public rclcpp::Node {
     a.processing_ms = k.processing_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - w0).count();
     pub_c_->publish(a); pub_k_->publish(k);
   }
-  dpd::Params P_; hcd::Camera cam_; double period_, max_dt_, wait_, last_ = -1e9; std::string frame_;
+  void publishObstacles(const std_msgs::msg::Header& h, const std::vector<dpd::P3>& pts) {
+    sensor_msgs::msg::PointCloud2 m; m.header = h; m.header.frame_id = frame_;
+    sensor_msgs::PointCloud2Modifier mod(m); mod.setPointCloud2FieldsByString(1, "xyz"); mod.resize(pts.size());
+    sensor_msgs::PointCloud2Iterator<float> x(m, "x"), y(m, "y"), z(m, "z");
+    for (const auto& p : pts) { *x = p.x; *y = p.y; *z = p.z; ++x; ++y; ++z; }
+    pub_o_->publish(m);
+  }
+  dpd::Params P_; dpd::ObstacleParams O_; bool obstacles_ = false; hcd::Camera cam_;
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_o_; double period_, max_dt_, wait_, last_ = -1e9; std::string frame_;
   std::deque<CompressedImage::ConstSharedPtr> rgb_; std::deque<Job> q_;
   rclcpp::Publisher<OperatorCandidateArray>::SharedPtr pub_c_; rclcpp::Publisher<CandidateColors>::SharedPtr pub_k_;
   rclcpp::Subscription<CompressedImage>::SharedPtr sub_rgb_, sub_bag_;

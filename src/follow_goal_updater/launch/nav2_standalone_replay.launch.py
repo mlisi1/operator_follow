@@ -1,0 +1,32 @@
+"""Replay only: standalone following inside Nav2 (follow_goal_updater mode standalone + Nav2 follow-point tree).
+
+Runs the front/back depth nodes with their obstacle clouds, follow_goal_updater (namespace /follow) and Nav2
+(controller, planner, bt_navigator). The controller output goes to /follow/cmd_vel_in, the gate's input; the gated
+command /follow/cmd_vel_gated goes nowhere. The operator tracker topics and odom -> base_link come from the caller
+(eval/m4_nav2_driver.py). Use a private ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST (eval/m4_nav2.sh).
+"""
+import os
+from ament_index_python.packages import get_package_share_directory as share
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    s = {'use_sim_time': True}
+    nav = os.path.join(share('follow_goal_updater'), 'config', 'nav2_standalone.yaml')
+    fgu = os.path.join(share('follow_goal_updater'), 'config', 'follow_goal_updater.yaml')
+    depth = [Node(package='depth_person_detector', executable='depth_person_detector_node', name=n, output='log',
+                  parameters=[os.path.join(share('depth_person_detector'), 'config', n + '.yaml'), s, {'obstacles.enabled': True}])
+             for n in ('front_depth', 'back_depth')]
+    return LaunchDescription(depth + [
+        Node(package='follow_goal_updater', executable='follow_goal_updater_node', name='follow_goal_updater',
+             namespace='follow', output='screen', parameters=[fgu, {'mode': 'standalone'}],
+             remappings=[('goal_update', '/goal_update'), ('speed_limit', '/speed_limit')]),
+        Node(package='nav2_controller', executable='controller_server', name='controller_server', output='log',
+             parameters=[nav], remappings=[('cmd_vel', '/follow/cmd_vel_in')]),
+        Node(package='nav2_planner', executable='planner_server', name='planner_server', output='log', parameters=[nav]),
+        Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator', output='log', parameters=[nav]),
+        Node(package='nav2_lifecycle_manager', executable='lifecycle_manager', name='lifecycle_manager_follow', output='screen',
+             parameters=[{'use_sim_time': True, 'autostart': True, 'bond_timeout': 0.0,
+                          'node_names': ['controller_server', 'planner_server', 'bt_navigator']}]),
+    ])

@@ -106,3 +106,16 @@ TEST(FrontDepth, PersonAheadLeftAndHandshakeDistance) {
 TEST(FrontDepth, BehindIsNotSeen) {
   CAM = FRONT; auto k = detect(render({}).z, cv::Mat(), cam(), frontParams()); CAM = BACK; EXPECT_TRUE(k.empty());
 }
+
+// Obstacle cloud (standalone following): a box ahead of nothing but ground gives points only on the box, at its range,
+// and nothing from the ground; objects nearer than min_range (the flag) give nothing.
+TEST(Obstacles, BoxGivesPointsGroundDoesNot) {
+  CAM = BACK; ObstacleParams O;
+  EXPECT_TRUE(obstaclePoints(render({}).z, cam(), O, G).empty());
+  Obj box{-3.0, 0.0, 0, G, G + 1.0, true, 0.3, 0.8};
+  const auto pts = obstaclePoints(render({box}).z, cam(), O, G);
+  ASSERT_GT(pts.size(), 20u);
+  for (const auto& p : pts) { EXPECT_NEAR(p.x, -3.0 + 0.3, 0.1); EXPECT_GT(p.z - G, O.min_h); EXPECT_LT(p.z - G, 1.0 + 0.05); }
+  Obj flag{-0.75, 0.2, 0.05, G + 0.5, G + 1.5};
+  EXPECT_TRUE(obstaclePoints(render({flag}).z, cam(), O, G).empty());
+}

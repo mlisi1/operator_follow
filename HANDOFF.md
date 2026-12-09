@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-09; last work 2026-12-07)
+# HANDOFF (2026-12-09)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -13,7 +13,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 | Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
 | Videos | 2 narrated videos (curva 11:38 mission; whole strada mission) | `eval/make_video.py`, `eval/make_mission_video.py` |
-| M4 Nav2 goals | built: goal + speed limit + standoff gate; replay check and closed-loop simulation on strada pass (also on curb_test's new edges); **not run inside Nav2 yet: waits on Michele** | `docs/M4_status.md` |
+| M4 Nav2 goals | two modes (standalone default, corridor). Standalone run inside Nav2 on the whole strada replay: gate 0 violations; 6 plans on inscribed cells not explained yet. Corridor: offline check + simulation pass; balanced mode is built higher up with curb_test | `docs/M4_status.md` |
 
 ## Done on 2026-12-04 (commits on `main`)
 - `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
@@ -29,6 +29,26 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   (2625 scans) and back-depth (2616 frames) detections. Live nodes pair messages with wall-clock waits, so under heavy
   load they are near-deterministic, not guaranteed.
 - Videos are in `eval/out/video/` (not in git; regenerate with the commands below).
+
+## Done on 2026-12-09
+- Michele answered the open questions:
+  - Two modes. **Standalone**: follow the operator at a safe distance with our own obstacle avoidance.
+    **Balanced** with curb_test.
+  - The two packages stay **separate nodes**. The balance is made at a higher level; the sessions only coordinate
+    the interfaces.
+  - Reference side: same as curb_test (curb_test owns it).
+  - Zone rule for several people: right as it is.
+  - Footpath on 11:57: curb_test's problem.
+  - No new recordings yet.
+- `follow_goal_updater` `mode: standalone` (default: straight-line goal, edges ignored) or `corridor` (as before).
+  Corridor mode follows curb_test's edge_pref side topic. 28 gtests. Goals stay 1 m inside the costmap.
+- Depth nodes: optional obstacle cloud (`obstacles.enabled`) for Nav2's obstacle layer.
+- Standalone Nav2 replay: `eval/m4_nav2.sh` + `m4_nav2_driver.py` + `m4_nav2_eval.py`, domain 63. Results are in
+  `docs/M4_status.md`.
+- `m4_eval.py` sends its inputs at full precision. A 0.1 mm rounding had hidden one artefact violation; both
+  curb_test runs: 0 violations.
+- curb_test proposed an `edge_guard` node (last check before the base, after our gate). We agreed on the order and
+  asked for one Twist type for the whole chain and a machine-readable status. Their answer is still pending.
 
 ## Done on 2026-12-07 (all pushed; behaviour baseline before this day = `16dc2f7`)
 - No freeze/tag: Michele said none is needed.
@@ -63,41 +83,32 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   - Limit: curb_test's 10 m grid keeps goals within about 5 m ahead.
 
 ## Next session
-1. **Ask Michele the open questions below.** Everything that is left waits on them or on new bags.
-   - Most useful first: may we run M4 inside Nav2 on a replay?
-   - If yes, do it as described in `docs/M4_status.md` ("Not done / next"):
-     - first read curb_test's `tools/mppi_replay.sh` and `src/nav2_road_layers/launch/costmaps.launch.py`;
-     - use our own ROS_DOMAIN_ID with ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST;
-     - bag played without `/cmd_vel*`, and the controller output remapped to `/follow/cmd_vel_in`;
-     - never a real cmd_vel.
-2. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
+1. **Standalone Nav2 replay, open points** (`docs/M4_status.md`):
+   - check the 6 plans on inscribed cells against the costmap of their own time (record its stamp per plan);
+   - who cancels or ends the Nav2 follow task on a hold (now it aborts on the stale goal, gate at zero). Decide
+     with curb_test / the higher level.
+2. **curb_test interface:** read their answer about `edge_guard` (Twist vs TwistStamped, `~/status` format) and
+   adapt `cmd_vel_stamped` if needed. Do not build the balanced mode ourselves: it is the higher level's job.
+3. **When bags with infrared images arrive** (alternating emitter + infra1 image topic):
    - First, M0-style checks. Then the whole pipeline. Then the IR emitter on/off cue (M3).
    - To strip a new bag:
      - ask the curb_test session which topics they need;
      - run curb_test's `tools/filter_bag.py` with `essential_topics.txt` plus our metadata topics (list in
        `bags/prato-curva-1219_2026-09-24_essential.topics.txt`);
      - `ros2 bag reindex`, check the message counts, then delete the zip (Michele's rule).
-   - If they show the real use case (operator in front), re-run the M4 checks on them too. A curb_test run of the
-     bag is needed for that.
-3. **Optional, no new data needed:** run the M4 checks on curb_test's `120120_c1219_paint` run. This needs a
-   mission there:
-   - `mission.py prato-curva-1219 ...` with locks on the workers in front of the robot;
-   - curb_test's reference side(s) for that bag (ask them).
-4. Track-end drift onto plain people (strada 262 s, curva-1219 70-75 s photographer, 93-96 s). Two rules were
+   - If they show the real use case (operator in front), run the M4 checks and the Nav2 replay on them too.
+4. Optional: a mission on prato-curva-1219 (locks on workers in front) for the M4 checks and the Nav2 replay.
+5. Track-end drift onto plain people (strada 262 s, curva-1219 70-75 s photographer, 93-96 s). Two rules were
    rejected; revisit only with more labelled bags.
-5. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
+6. Michele: look at the people markers in RViz (`eval/run_demo.sh 3`).
 
 ## Open questions for Michele
-- **Nav2 replay for M4:** curb_test will not set it up or OK it on their domains until Michele decides the balance
-  between following and the edge layers. Is Nav2 the place to combine the two? That is our reading; Michele only
-  said "combine both".
-- **Footpath on 11:57 (from curb_test):** at 107-131 s the right edge is the far side of a flush footpath, so the
-  corridor (and the follow goal, which trusts the edge) would be on the footpath.
-- **Recordings:** IR bags (alternating emitter + infra1 images). A real-scenario recording: operator in front,
-  technician behind, crossings, handshake.
+- Standalone mode follows forward only: an operator behind or beside-behind the robot means hold, never turn
+  around. Keep that, or should standalone turn to follow an operator who walks around the robot?
 - **curva-1219 labels:** id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange vest + jeans =
   id 3?). Vest classes for the 4 ids (the meta file has none). Never edit labels ourselves.
-- Who switches the reference side (left/right) on a real mission? Today it is a parameter or topic, as in curb_test.
+- Recordings: IR bags (alternating emitter + infra1 images). A real-scenario recording: operator in front,
+  technician behind, crossings, handshake.
 
 ## What Michele said on 2026-12-07
 - IR bags: not ready yet.
@@ -120,6 +131,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   commands where we follow multiple operators" was read as the strada bag (remote-controlled, 265 s); not confirmed.
 
 ## Decisions and why
+- Two modes, separate nodes (Michele, 2026-12-09). Standalone is the default; the balance with curb_test is made at
+  a higher level. Our gate stays before curb_test's `edge_guard` in that chain. Standalone keeps the forward-only
+  hold (asked Michele).
 - M4 follows forward only: the operator behind the robot means hold, never turn around. The gate is the last word:
   zero unless FOLLOWING with a fresh pose; never closer than the standoff.
 - Colour-only restart of the lock stays off (Michele left it to us): a wrong lock-on is worse than a stop.
@@ -172,11 +186,11 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ## Commands
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && source /home/elechim/curb_test/install/setup.bash && colcon build && source install/setup.bash
-colcon test && colcon test-result                                                            # 122 C++ tests in all
+colcon test && colcon test-result                                                            # 127 C++ tests in all
 ./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
 ./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 14 tests
-./build/follow_goal_updater/test_follow_goal                                                 # 24 tests (build with curb_test/install sourced for corridor goals)
-./build/depth_person_detector/test_depth_person                                              # 17 tests
+./build/follow_goal_updater/test_follow_goal                                                 # 28 tests (build with curb_test/install sourced for corridor goals)
+./build/depth_person_detector/test_depth_person                                              # 18 tests
 cd eval && python3 -m pytest -q test                                                         # 12 tests
 ./run_demo.sh 1|2|3 [rviz=true] [rate]           # RViz replay (ROS domain 62)
 ./run_detector.sh <bag_dir> out/depth/<name> 1.0 64   # lidar + colour + front/back depth (one domain per parallel run; ~bag length)
@@ -187,6 +201,7 @@ python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/mis
 python3 mission.py prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada <the 4 strada locks above>   # -> out/m4/strada.states
 R=/home/elechim/curb_test/runs/elevation_20261207_115647_strada_paint      # curb_test's current reference run (older: ..._104118_strada_curb10)
 python3 m4_eval.py $R prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_goals   # switch_t=172 default
+./m4_nav2.sh prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4_nav2/strada; python3 m4_nav2_eval.py out/m4_nav2/strada   # ~5 min, domain 63
 python3 m4_sim.py  $R prato-strada out/depth/prato-strada/in_front_back.txt out/m4/strada.states out/m4/strada_sim
 python3 make_video.py out/video/operator_follow_mission.mp4                   # ~105 s, piper voice en_US-lessac
 python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # ~117 s
@@ -200,7 +215,7 @@ Everything in `eval/out/` can be regenerated.
 
 ## Running jobs
 None of ours at handoff (checked 2026-12-09). ROS domains 73-76 belong to the curb_test session: never run there.
-Our replays use domain 62 (`run_demo.sh`), the detectors one domain per parallel run (`run_detector.sh`).
+Our replays use domain 62 (`run_demo.sh`), 63 (`m4_nav2.sh`), the detectors one domain per parallel run (`run_detector.sh`).
 
 ## Git
 Branch `main`, private remote https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/`, `eval/out/` are

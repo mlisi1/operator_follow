@@ -1,7 +1,11 @@
 // follow_goal_updater_node: turns the locked operator into a Nav2 goal (M4). Replay / simulation only.
 //
-// In:  operator_tracker ~/state, ~/operator_pose, ~/operator_velocity (base_link); the road edges of curb_test's
-//      edge tracker (robot frame); a Nav2 costmap (nav_msgs/OccupancyGrid) for lethal / unknown cells;
+// Modes (parameter `mode`): standalone (default) follows the operator on the straight line, with obstacle avoidance
+// left to Nav2's obstacle costmaps; corridor puts the goal on curb_test's corridor and follows curb_test's reference
+// side (its edge_pref layer topic). The two packages stay separate nodes: any balance between them is made higher up.
+//
+// In:  operator_tracker ~/state, ~/operator_pose, ~/operator_velocity (base_link); corridor mode only: the road edges
+//      of curb_test's edge tracker (robot frame) and its reference side; a Nav2 costmap (nav_msgs/OccupancyGrid) for lethal / unknown cells;
 //      cmd_vel_in (Nav2's controller output).
 // Out: goal_update (PoseStamped, global frame) for the follow-point behavior tree, speed_limit (nav2 SpeedLimit),
 //      ~/markers, ~/status, and cmd_vel_gated: the controller command after the hard gate (zero unless FOLLOWING,
@@ -9,6 +13,7 @@
 //      nothing on the robot listens to by default: this package never drives the real robot.
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include "follow_goal_updater/follow_goal.hpp"
 #include "geometry_msgs/msg/pose_stamped.hpp"
@@ -40,11 +45,15 @@ class FollowGoalUpdater : public rclcpp::Node {
     P_.safe_step = d("safe_step", P_.safe_step); P_.unknown_unsafe = declare_parameter<bool>("unknown_unsafe", P_.unknown_unsafe);
     P_.speed_margin = d("speed.margin", P_.speed_margin); P_.max_speed = d("speed.max", P_.max_speed);
     P_.min_speed = d("speed.min", P_.min_speed); P_.gate_lookahead = d("gate.lookahead", P_.gate_lookahead);
+    const auto mode = declare_parameter<std::string>("mode", "standalone");
+    if (mode != "standalone" && mode != "corridor") throw std::invalid_argument("mode must be 'standalone' or 'corridor', got '" + mode + "'");
+    P_.use_corridor = mode == "corridor";
     side_ = declare_parameter<std::string>("reference_side", "right");
     global_frame_ = declare_parameter<std::string>("global_frame", "odom");
     base_frame_ = declare_parameter<std::string>("base_frame", "base_link");
     op_timeout_ = d("operator_timeout", 0.5); edge_timeout_ = d("edge_timeout", 0.6);
     lethal_min_ = declare_parameter<int>("costmap.lethal_min", 99);
+    border_ = d("costmap.border_margin", 1.0);
     stamped_ = declare_parameter<bool>("cmd_vel_stamped", true);
     const double rate = d("rate", 5.0);
     const std::string tr = declare_parameter<std::string>("tracker_ns", "/operator_tracker");
@@ -61,17 +70,23 @@ class FollowGoalUpdater : public rclcpp::Node {
         [this](geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr m) { op_ = m; });
     sub_vel_ = create_subscription<geometry_msgs::msg::TwistStamped>(tr + "/operator_velocity", 10,
         [this](geometry_msgs::msg::TwistStamped::ConstSharedPtr m) { op_speed_ = std::hypot(m->twist.linear.x, m->twist.linear.y); });
-    sub_side_ = create_subscription<std_msgs::msg::String>("~/reference_side", 10, [this](std_msgs::msg::String::ConstSharedPtr m) {
-      if (m->data == "left" || m->data == "right") side_ = m->data;
-      else RCLCPP_WARN(get_logger(), "reference_side must be 'left' or 'right', got '%s'", m->data.c_str()); });
+    // curb_test owns the reference side: follow its edge_pref layer's runtime topic (same QoS), never set it here
+    const auto side_topic = declare_parameter<std::string>("reference_side_topic", "/global_costmap/global_costmap/edge_pref/reference_side");
+    if (P_.use_corridor)
+      sub_side_ = create_subscription<std_msgs::msg::String>(side_topic, rclcpp::QoS(1).transient_local(), [this](std_msgs::msg::String::ConstSharedPtr m) {
+        if (m->data == "left" || m->data == "right") { if (m->data != side_) RCLCPP_INFO(get_logger(), "reference side: %s", m->data.c_str()); side_ = m->data; }
+        else RCLCPP_WARN(get_logger(), "reference_side must be 'left' or 'right', got '%s'", m->data.c_str()); });
     sub_cost_ = create_subscription<nav_msgs::msg::OccupancyGrid>(declare_parameter<std::string>("costmap_topic", "/global_costmap/costmap"),
         rclcpp::QoS(1).transient_local(), [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr m) { cost_ = m; });
+    const auto edges_topic = declare_parameter<std::string>("edges_topic", "/edge_tracker/edges");
 #ifdef HAVE_ROAD_EDGE_MSGS
-    sub_edges_ = create_subscription<road_edge_msgs::msg::RoadEdges>(declare_parameter<std::string>("edges_topic", "/edge_tracker/edges"), 10,
-        [this](road_edge_msgs::msg::RoadEdges::ConstSharedPtr m) { edges_ = m; });
+    if (P_.use_corridor)
+      sub_edges_ = create_subscription<road_edge_msgs::msg::RoadEdges>(edges_topic, 10,
+          [this](road_edge_msgs::msg::RoadEdges::ConstSharedPtr m) { edges_ = m; });
 #else
-    RCLCPP_WARN(get_logger(), "built without road_edge_msgs: no corridor, straight-line goals only");
+    if (P_.use_corridor) RCLCPP_WARN(get_logger(), "built without road_edge_msgs: no corridor, straight-line goals only");
 #endif
+    RCLCPP_INFO(get_logger(), "mode: %s", mode.c_str());
     if (stamped_)
       sub_cmd_s_ = create_subscription<geometry_msgs::msg::TwistStamped>("cmd_vel_in", 10, [this](geometry_msgs::msg::TwistStamped::ConstSharedPtr m) {
         auto o = *m; const auto c = gateCmd(m->twist.linear.x, m->twist.angular.z); o.twist = geometry_msgs::msg::Twist();
@@ -93,7 +108,7 @@ class FollowGoalUpdater : public rclcpp::Node {
   fgu::Edge edge() const {
     fgu::Edge e;
 #ifdef HAVE_ROAD_EDGE_MSGS
-    if (!edges_ || std::abs((now() - rclcpp::Time(edges_->header.stamp)).seconds()) > edge_timeout_) return e;
+    if (!P_.use_corridor || !edges_ || std::abs((now() - rclcpp::Time(edges_->header.stamp)).seconds()) > edge_timeout_) return e;
     const auto& r = side_ == "left" ? edges_->left : edges_->right;
     e.valid = r.valid; e.conf = r.confidence; e.a = r.a; e.b = r.b; e.c = r.c; e.side = side_ == "left" ? 0 : 1;
 #endif
@@ -108,11 +123,13 @@ class FollowGoalUpdater : public rclcpp::Node {
     catch (const tf2::TransformException&) { return [](double, double) { return fgu::UNKNOWN; }; }
     const auto& q = T.transform.rotation; const double yaw = std::atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
     const double tx = T.transform.translation.x, ty = T.transform.translation.y, c = std::cos(yaw), s = std::sin(yaw);
-    auto g = cost_; const int lm = lethal_min_;
-    return [g, tx, ty, c, s, lm](double x, double y) {
+    auto g = cost_; const int lm = lethal_min_; const int b = static_cast<int>(std::ceil(border_ / cost_->info.resolution));
+    return [g, tx, ty, c, s, lm, b](double x, double y) {
       const double wx = tx + c * x - s * y, wy = ty + s * x + c * y, r = g->info.resolution;
       const int ix = static_cast<int>(std::floor((wx - g->info.origin.position.x) / r)), iy = static_cast<int>(std::floor((wy - g->info.origin.position.y) / r));
-      if (ix < 0 || iy < 0 || ix >= static_cast<int>(g->info.width) || iy >= static_cast<int>(g->info.height)) return fgu::UNKNOWN;
+      // near the border counts as outside: the rolling costmap moves before Nav2 plans, and a goal outside its bounds
+      // makes the planner abort the whole follow task
+      if (ix < b || iy < b || ix >= static_cast<int>(g->info.width) - b || iy >= static_cast<int>(g->info.height) - b) return fgu::UNKNOWN;
       const int v = g->data[iy * g->info.width + ix];
       return v < 0 ? fgu::UNKNOWN : v >= lm ? fgu::UNSAFE : fgu::SAFE; };
   }
@@ -170,7 +187,7 @@ class FollowGoalUpdater : public rclcpp::Node {
 
   fgu::Params P_; fgu::Goal goal_;
   std::string side_, global_frame_, base_frame_, last_why_ = "?", last_status_;
-  double op_timeout_, edge_timeout_, op_speed_ = 0; int lethal_min_; bool stamped_; uint8_t state_ = FollowerState::IDLE;
+  double border_ = 1.0, op_timeout_, edge_timeout_, op_speed_ = 0; int lethal_min_; bool stamped_; uint8_t state_ = FollowerState::IDLE;
   geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr op_;
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr cost_;
 #ifdef HAVE_ROAD_EDGE_MSGS

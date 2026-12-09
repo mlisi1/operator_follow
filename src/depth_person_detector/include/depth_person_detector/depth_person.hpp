@@ -158,4 +158,25 @@ inline std::vector<Candidate> detect(const cv::Mat& depth, const cv::Mat& bgr, c
   return out;
 }
 
+// Obstacle points for Nav2 (standalone following): every step-th pixel, all azimuths, range in
+// [min_range, max_range] (the back camera sees the flag at ~0.7-0.8 m), height above the ground in (min_h, max_h).
+// Returns base_link points (x, y, z). ground: the ground height in base_link, e.g. from detect().
+struct ObstacleParams { int step = 8; double min_range = 1.0, max_range = 6.0, min_h = 0.15, max_h = 1.8; };
+struct P3 { float x, y, z; };
+inline std::vector<P3> obstaclePoints(const cv::Mat& depth, const hcd::Camera& cam, const ObstacleParams& O, double ground) {
+  std::vector<P3> out;
+  for (int v = 0; v < depth.rows; v += O.step) {
+    const auto* row = depth.ptr<uint16_t>(v);
+    for (int u = 0; u < depth.cols; u += O.step) {
+      const uint16_t mm = row[u];
+      if (mm == 0 || mm == 65535) continue;
+      double x, y, z; unproject(cam, u, v, mm * 1e-3, x, y, z);
+      const double r = std::hypot(x, y), h = z - ground;
+      if (r < O.min_range || r > O.max_range || h <= O.min_h || h >= O.max_h) continue;
+      out.push_back({float(x), float(y), float(z)});
+    }
+  }
+  return out;
+}
+
 }  // namespace dpd
