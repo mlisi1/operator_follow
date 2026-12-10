@@ -64,7 +64,7 @@ def generate_launch_description():
     nav2 = GroupAction(condition=IfCondition(C('nav2')), actions=[
         PushRosNamespace('follow'),
         Node(package='nav2_controller', executable='controller_server', name='controller_server', output='screen',
-             parameters=[nav], remappings=[('cmd_vel', 'cmd_vel_in')]),   # -> /follow/cmd_vel_in, the gate's input
+             parameters=[nav], remappings=[('cmd_vel', 'cmd_vel_in'), ('/trajectories', 'trajectories')]),   # -> /follow/cmd_vel_in, the gate's input; MPPI's absolute /trajectories -> /follow/trajectories
         Node(package='nav2_planner', executable='planner_server', name='planner_server', output='screen', parameters=[nav]),
         Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator', output='screen', parameters=[nav]),
         Node(package='follow_goal_updater', executable='follow_nav_starter.py', name='follow_nav_starter', output='screen',

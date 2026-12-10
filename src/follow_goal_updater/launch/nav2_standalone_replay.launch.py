@@ -28,7 +28,7 @@ def generate_launch_description():
              namespace='follow', output='screen', parameters=[fgu, {'mode': 'standalone'}],
              remappings=[('goal_update', '/goal_update'), ('speed_limit', '/speed_limit')]),
         Node(package='nav2_controller', executable='controller_server', name='controller_server', output='log',
-             parameters=[nav], remappings=[('cmd_vel', '/follow/cmd_vel_in')]),
+             parameters=[nav], remappings=[('cmd_vel', '/follow/cmd_vel_in'), ('/trajectories', '/follow/trajectories')]),
         Node(package='nav2_planner', executable='planner_server', name='planner_server', output='log', parameters=[nav]),
         Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator', output='log', parameters=[nav]),
         Node(package='nav2_lifecycle_manager', executable='lifecycle_manager', name='lifecycle_manager_follow', output='screen',
