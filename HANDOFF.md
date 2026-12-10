@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-09, end of day)
+# HANDOFF (2026-12-10)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -14,7 +14,7 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
 | Videos | 3 narrated videos (curva 11:38 mission; whole strada mission; Nav2 standalone, open loop) | `eval/make_video.py`, `eval/make_mission_video.py`, `eval/make_nav2_video.py` |
 | M4 Nav2 goals | two modes (standalone default, corridor) + `operator_behind` turn/hold. Standalone inside Nav2 on the whole strada replay (open loop): gate 0 violations; 6 plans on inscribed cells not explained yet. Corridor: offline check + simulation pass; balanced mode is built higher up with curb_test | `docs/M4_status.md` |
-| Live tests (lab: robot still; field: robot moving) | `live.launch.py` ready (dry run: only `/follow/cmd_vel_gated`), smoke-tested on a replay; adapted to the new stack. **Not run on the robot yet**: jo-zotac integrates it in the Docker after Michele confirms | `docs/live_test_2026-12-09.md` |
+| Live tests (lab: robot still; field: robot moving) | `live.launch.py` ready (dry run: only `/follow/cmd_vel_gated`), smoke-tested on a replay; adapted to the new stack. **Not run on the robot yet** (as of 2026-12-10, not known whether the tests happened). jo-zotac holds a DRAFT experiment manifest for it (pinned `660cd8f`, not committed there; Michele decides when) | `docs/live_test_2026-12-09.md` |
 
 ## Done on 2026-12-04 (commits on `main`)
 - `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
@@ -30,6 +30,20 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   (2625 scans) and back-depth (2616 frames) detections. Live nodes pair messages with wall-clock waits, so under heavy
   load they are near-deterministic, not guaranteed.
 - Videos are in `eval/out/video/` (not in git; regenerate with the commands below).
+
+## Done on 2026-12-10 (pushed)
+- `660cd8f` MPPI publishes on the absolute `/trajectories` even with `visualize: false`. Remapped on the
+  controller_server: `live.launch.py` -> `/follow/trajectories`; `nav2_standalone_replay.launch.py` (root nodes) ->
+  `/follow/trajectories` explicitly. Checked on a private domain: only `/follow/trajectories`; no node of ours
+  publishes on an absolute name. Asked by jo-zotac (note `JO_ZOTAC_NOTES.md`, now deleted).
+- jo-zotac (branch `dev`, f8d8e33) now takes algorithms as **experiments**: `experiments/<name>/experiment.yaml`
+  (handbook `jo-zotac/docs/stack/experiments.md`). Our manifest is a draft in `jo-zotac/drafts/operator_follow/`
+  (git-excluded), pinned at `660cd8f`; apt deps come from our package.xml via rosdep (MPPI covered).
+  - Their adapter does NOT wrap our launch in `/follow`: only our Nav2 is under `/follow`; detector/tracker topics
+    are listed at their root names (`/operator_tracker/state`, `/front_depth/obstacles`, ...).
+  - `road_edge_msgs` is optional in our build (`find_package QUIET`). Without it: straight-line goals only, no
+    corridor. The draft notes: add `after: [curb_test]` once curb_test has a manifest.
+  - Rule: any change to our topics, deps or launch args -> push, then send jo-zotac the commit and what changed.
 
 ## Done on 2026-12-09 (all pushed)
 - Michele answered the open questions:
@@ -100,6 +114,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 1. **Live tests (lab, then field)**:
    - Ask Michele how the lab test went, or if it is still to happen.
    - If not done: did Michele confirm the integration to jo-zotac? Answer jo-zotac's questions.
+   - jo-zotac's experiment manifest pins `660cd8f`: after any change to topics/deps/launch args, push and tell
+     them the new commit (see "Done on 2026-12-10").
    - Never wire or command the base ourselves.
    - Reference: `docs/live_test_2026-12-09.md`.
 2. **After the tests: survey the recordings.**
