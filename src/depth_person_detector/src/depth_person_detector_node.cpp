@@ -11,6 +11,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "depth_person_detector/depth_person.hpp"
 #include "sensor_msgs/msg/compressed_image.hpp"
+#include "hivis_color_detector/color_input.hpp"
 #include "sensor_msgs/msg/image.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "sensor_msgs/point_cloud2_iterator.hpp"
@@ -57,8 +58,9 @@ class Node : public rclcpp::Node {
     i("obstacles.step", O_.step); d("obstacles.min_range", O_.min_range); d("obstacles.max_range", O_.max_range);
     d("obstacles.min_h", O_.min_h); d("obstacles.max_h", O_.max_h);
     if (obstacles_) pub_o_ = create_publisher<sensor_msgs::msg::PointCloud2>("~/obstacles", rclcpp::SensorDataQoS());
-    sub_rgb_ = create_subscription<CompressedImage>(declare_parameter("color_topic", std::string("/back_camera/camera/color/image_raw/compressed")),
-      rclcpp::SensorDataQoS(), [this](CompressedImage::ConstSharedPtr m) { rgb_.push_back(m); while (rgb_.size() > 15) rgb_.pop_front(); drain(); });
+    const auto cfmt = declare_parameter("color_format", std::string("compressed"));  // compressed | raw (see color_input.hpp)
+    sub_rgb_ = hcd::subscribeColor(this, declare_parameter("color_topic", std::string("/back_camera/camera/color/image_raw") + (cfmt == "raw" ? "" : "/compressed")),
+      cfmt, [this](hcd::ColorImage m) { rgb_.push_back(std::move(m)); while (rgb_.size() > 15) rgb_.pop_front(); drain(); });
     const auto fmt = declare_parameter("depth_format", std::string("bag_gzip"));  // bag_gzip | raw
     if (fmt == "raw")
       sub_raw_ = create_subscription<sensor_msgs::msg::Image>(declare_parameter("depth_topic", std::string("/back_camera/camera/aligned_depth_to_color/image_raw")),
@@ -89,16 +91,16 @@ class Node : public rclcpp::Node {
     while (!q_.empty()) {
       const double t = sec(q_.front().h.stamp);
       const bool late = std::chrono::duration<double>(std::chrono::steady_clock::now() - q_.front().arrived).count() > wait_;
-      if (!late && (rgb_.empty() || sec(rgb_.back()->header.stamp) < t)) return;  // wait a little for the colour image
+      if (!late && (rgb_.empty() || sec(rgb_.back().header.stamp) < t)) return;  // wait a little for the colour image
       auto j = q_.front(); q_.pop_front(); process(j);
     }
   }
   void process(const Job& j) {
     const auto w0 = std::chrono::steady_clock::now();
     const double t = sec(j.h.stamp);
-    const CompressedImage* b = nullptr; double bd = max_dt_;
-    for (auto& m : rgb_) { const double e = std::abs(sec(m->header.stamp) - t); if (e <= bd) { bd = e; b = m.get(); } }
-    cv::Mat im; if (b) im = cv::imdecode(b->data, cv::IMREAD_REDUCED_COLOR_2);
+    const hcd::ColorImage* b = nullptr; double bd = max_dt_;
+    for (auto& m : rgb_) { const double e = std::abs(sec(m.header.stamp) - t); if (e <= bd) { bd = e; b = &m; } }
+    cv::Mat im; if (b) im = hcd::decodeHalf(*b);
     hcd::Camera c = cam_; c.width = j.z.cols; c.height = j.z.rows;
     if (j.z.cols != cam_.width) { const double s = double(j.z.cols) / cam_.width; c.fx *= s; c.fy *= s; c.cx *= s; c.cy *= s; }
     double ground = P_.ground_z;
@@ -126,9 +128,9 @@ class Node : public rclcpp::Node {
   }
   dpd::Params P_; dpd::ObstacleParams O_; bool obstacles_ = false; hcd::Camera cam_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_o_; double period_, max_dt_, wait_, last_ = -1e9; std::string frame_;
-  std::deque<CompressedImage::ConstSharedPtr> rgb_; std::deque<Job> q_;
+  std::deque<hcd::ColorImage> rgb_; std::deque<Job> q_;
   rclcpp::Publisher<OperatorCandidateArray>::SharedPtr pub_c_; rclcpp::Publisher<CandidateColors>::SharedPtr pub_k_;
-  rclcpp::Subscription<CompressedImage>::SharedPtr sub_rgb_, sub_bag_;
+  rclcpp::SubscriptionBase::SharedPtr sub_rgb_; rclcpp::Subscription<CompressedImage>::SharedPtr sub_bag_;
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_raw_; rclcpp::TimerBase::SharedPtr timer_;
 };
 int main(int c, char** v) { rclcpp::init(c, v); rclcpp::spin(std::make_shared<Node>()); rclcpp::shutdown(); }

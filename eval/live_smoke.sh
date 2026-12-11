@@ -8,6 +8,7 @@ export ROS_DOMAIN_ID=64 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RCUTILS_LOGGING_
 set +u; source /opt/ros/jazzy/setup.bash; source /home/elechim/curb_test/install/setup.bash; source "$(cd "$(dirname "$0")/.." && pwd)/install/setup.bash"; set -u
 B=/home/elechim/curb_test/bags/prato-strada_2026-09-24_essential
 setsid ros2 launch operator_tracker live.launch.py use_sim_time:=true profile:=sept depth_format:=bag_gzip odom_topic:=/glim_ros/odom \
+  color_format:=compressed front_color:=/front_camera/camera/color/image_raw/compressed back_color:=/back_camera/camera/color/image_raw/compressed wheel_odom_topic:=/odometry/local \
   front_depth:=/front_camera/camera/aligned_depth_to_color/image_raw/zstd back_depth:=/back_camera/camera/aligned_depth_to_color/image_raw/zstd \
   zone_x_min:=${ZX0:-5.0} zone_x_max:=${ZX1:-8.0} zone_y_min:=${ZY0:-2.0} zone_y_max:=${ZY1:-5.0} > $OUT/launch.log 2>&1 & LP=$!
 setsid ros2 run tf2_ros static_transform_publisher --x 0.03 --y 0.0286 --z 0.6 --frame-id base_link --child-frame-id velodyne > /dev/null 2>&1 & ST=$!

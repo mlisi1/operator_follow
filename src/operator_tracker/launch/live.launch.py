@@ -11,7 +11,8 @@ Release:  ros2 service call /operator_tracker/release std_srvs/srv/Trigger
 The Nav2 follow task is started by follow_nav_starter on the first goal (after the lock), and again after Nav2 ends it.
 Every topic is a launch argument (defaults: the names in the 2026-09 bags). Required from the robot stack:
   /velodyne_points (calibrated reflectivity in the intensity field), TF base_link -> velodyne and odom -> base_link,
-  GLIM odometry, colour as sensor_msgs/CompressedImage, aligned depth (raw 16UC1 Image, or the bags' zstd topic).
+  GLIM odometry, colour as raw sensor_msgs/Image (or CompressedImage with color_format:=compressed), aligned depth
+  (raw 16UC1 Image, or the bags' zstd topic), /odometry/filtered for the Nav2 controller.
 """
 import os
 from ament_index_python.packages import get_package_share_directory as share
@@ -36,9 +37,10 @@ ARGS = [  # name, default, meaning
     ('lidar_min_range', '0.0', 'Nav2 lidar obstacle min range [m]: 1.3 if the flag is on the robot (else it blocks turning); '
                                'the lidar then misses obstacles within ~0.9 m of the front edge (front depth covers from ~0.55 m)'),
     ('odom_topic', '/glim_ros/odometry/local', 'GLIM odometry, robot motion for the tracker (2026-09 bags: /glim_ros/odom)'),
-    ('wheel_odom_topic', '/odometry/local', 'odometry with velocity, for the Nav2 controller'),
-    ('front_color', '/front_camera/camera/color/image_raw/compressed', 'front colour, CompressedImage'),
-    ('back_color', '/back_camera/camera/color/image_raw/compressed', 'back colour, CompressedImage'),
+    ('wheel_odom_topic', '/odometry/filtered', 'odometry with velocity, for the Nav2 controller (new stack: the local EKF /odometry/filtered; /odometry/local was not published at Crosslab 2026-12-11)'),
+    ('color_format', 'raw', 'raw: sensor_msgs/Image (the robot publishes only raw colour, Crosslab 2026-12-11); compressed: CompressedImage (bags)'),
+    ('front_color', '/front_camera/camera/color/image_raw', 'front colour (type per color_format)'),
+    ('back_color', '/back_camera/camera/color/image_raw', 'back colour (type per color_format)'),
     ('depth_format', 'raw', 'raw: sensor_msgs/Image 16UC1; bag_gzip: the 2026-09 bags\' .../image_raw/zstd'),
     ('front_depth', '/front_camera/camera/aligned_depth_to_color/image_raw', 'front aligned depth'),
     ('back_depth', '/back_camera/camera/aligned_depth_to_color/image_raw', 'back aligned depth'),
@@ -53,7 +55,7 @@ def generate_launch_description():
     prof = PathJoinSubstitution([share('operator_tracker'), 'config', ['live_', C('profile'), '.yaml']])  # loaded last
     depth = [Node(package='depth_person_detector', executable='depth_person_detector_node', name=n, output='screen',
                   parameters=[cfg('depth_person_detector', n + '.yaml'), sim,
-                              {'obstacles.enabled': True, 'depth_format': C('depth_format'),
+                              {'obstacles.enabled': True, 'depth_format': C('depth_format'), 'color_format': C('color_format'),
                                'depth_topic': C(n), 'color_topic': C(n.replace('_depth', '_color'))}, prof])
              for n in ('front_depth', 'back_depth')]
     nav = RewrittenYaml(source_file=cfg('follow_goal_updater', 'nav2_standalone.yaml'), root_key='follow', convert_types=True,
@@ -81,7 +83,8 @@ def generate_launch_description():
                          {'input_topic': C('lidar_topic')}, prof]),
         Node(package='hivis_color_detector', executable='hivis_color_detector_node', name='hivis_color_detector',
              output='screen', parameters=[cfg('hivis_color_detector', 'hivis_color_detector.yaml'), sim,
-                                          {'front.topic': C('front_color'), 'back.topic': C('back_color')}, prof]),
+                                          {'front.topic': C('front_color'), 'back.topic': C('back_color'),
+                                           'color_format': C('color_format')}, prof]),
         *depth,
         Node(package='operator_tracker', executable='operator_tracker_node', name='operator_tracker', output='screen',
              parameters=[cfg('operator_tracker', 'operator_tracker.yaml'), sim, {'odom_topic': C('odom_topic')},
