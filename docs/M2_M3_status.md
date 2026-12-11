@@ -37,6 +37,12 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
 - Two hi-vis people crossing on a real bag: not tested.
 - Static reflector memory: off in these runs' tracker.
 
+## Standing handshake on the new robot (2026-12-11, open)
+The VLP16 top ring reaches 1.48-1.88 m above ground across the handshake zone (1.5-3 m), so a standing person there
+is always "top truncated" and has no usable height: a still operator cannot pass the standing check and locks only
+after moving 0.5 m. Proposed (needs Michele's OK): a truncated height >= 1.4 m counts as a lower bound.
+`docs/crosslab_2026-12-11.md`.
+
 ## All hi-vis people (`people.hpp`, topic `/operator_tracker/people`)
 - Separate from the operator lock. CONFIRMED = person shape + at least 3 scans with tape + vest colour or motion;
   dropped after 5 s without tape or colour. PROBABLE = orange without tape, or tape on something that never moved.
@@ -57,6 +63,15 @@ Neither milestone is finished. Bags only; nothing here sends motion commands.
 - Recall on strada labels (confirmed): 352 of 380. Orange 250/264, yellow 102/116. Optimistic: labels with no lidar
   object were removed beforehand, and the tape rule was chosen on these recordings.
 - IDs change after longer gaps: the vest in the second strada file gets 4 ids in 80 s.
+- Fixtures (`02b1c84`, 2026-12-11, `people.fixture_*`): a 0.5 m odom cell where taped clusters WITHOUT a person's
+  shape, never on a confirmed track, are seen over >= 10 s in >= 10 scans. Tape on a shapeless cluster there is no
+  evidence; person-shaped tape and colour always count. Fixes a confirmed ghost living on a fixture's tape (Crosslab
+  track 112: 14 s -> 2.5 s) and fixtures shown as unsure. Shape is what generalises: Crosslab fixtures 2-7 %
+  person-shaped, prato-curva surveyors standing a minute 94-99 %; a shape-blind version dropped those surveyors
+  (-119 person-seconds) and was rejected. All bags (`eval/people_all.sh`): labelled recall and ids per label
+  identical; strada loses one unsure track (a roadside bin with a reflector). Details: `docs/crosslab_2026-12-11.md`.
+- Tried and dropped (2026-12-11): re-joining a dropped confirmed track to a new one nearby (gave a walker's id to a
+  reflective object); skipping the car-like test near the robot (no general reason).
 - `eval/people_missed.py`: orange patches in the photos with no track. A mix of real misses and plants, ground, flag.
 
 ## Lidar blind wedge (`eval/lidar_blind.py`)

@@ -1,4 +1,4 @@
-# HANDOFF (2026-12-10)
+# HANDOFF (2026-12-11)
 
 Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never command the robot, stop when unsure.
 
@@ -9,12 +9,31 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 | M0 bag survey | done, with corrections | `docs/M0_bag_survey.md` |
 | M1 lidar detector | built; target (90% within 10 m) **not proven** | `docs/M1_status.md` |
 | M2 operator tracker | built; works on parts of all 4 bags (curva-1219 unseen: no operator switch); **not finished** | `docs/M2_M3_status.md` |
-| M3 vest colour | built; precision gain **not measured**; IR cue waits for new bags | `docs/M2_M3_status.md` |
-| Track every hi-vis person (Michele's request) | works; **not everyone yet** | `docs/M2_M3_status.md` |
+| M3 vest colour | built; precision gain **not measured**; IR on/off cue untestable so far (Crosslab: emitter always on) | `docs/M2_M3_status.md`, `docs/crosslab_2026-12-11.md` |
+| Track every hi-vis person (Michele's request) | works; fixture ghosts fixed (2026-12-11); walkers close beside the robot still get new ids | `docs/M2_M3_status.md` |
 | People from D456 depth (back: blind wedge; front: redundancy) | built; back keeps the wedge worker in curva 11:38 confirmed 14 s longer; front helps only when the lidar fails | `docs/depth_people_status.md` |
-| Videos | 3 narrated videos (curva 11:38 mission; whole strada mission; Nav2 standalone, open loop) | `eval/make_video.py`, `eval/make_mission_video.py`, `eval/make_nav2_video.py` |
+| Videos | 4 narrated videos (curva 11:38 mission; whole strada mission; Nav2 standalone, open loop; Crosslab replay) | `eval/make_video.py`, `eval/make_mission_video.py`, `eval/make_nav2_video.py`, `eval/make_crosslab_video.py` |
 | M4 Nav2 goals | two modes (standalone default, corridor) + `operator_behind` turn/hold. Standalone inside Nav2 on the whole strada replay (open loop): gate 0 violations; 6 plans on inscribed cells not explained yet. Corridor: offline check + simulation pass; balanced mode is built higher up with curb_test | `docs/M4_status.md` |
-| Live tests (lab: robot still; field: robot moving) | `live.launch.py` ready (dry run: only `/follow/cmd_vel_gated`), smoke-tested on a replay; adapted to the new stack. **Not run on the robot yet** (as of 2026-12-10, not known whether the tests happened). jo-zotac holds a DRAFT experiment manifest for it (pinned `660cd8f`, not committed there; Michele decides when) | `docs/live_test_2026-12-09.md` |
+| Live tests (lab: robot still; field: robot moving) | **Lab test ran at Crosslab 2026-12-11** (robot still, 3 hi-vis people, our stack live via jo-zotac at `660cd8f`): detections fine, **no lock request reached the tracker**. Replayed here: locks and holds correctly; a still operator cannot lock in the first 24 s (open fix). Field test: not yet | `docs/crosslab_2026-12-11.md`, `docs/live_test_2026-12-09.md` |
+
+## Done on 2026-12-11 (all pushed)
+- Crosslab bag (47.9 GB zip on OneDrive, downloaded by Michele): stripped inside the zip into
+  `/home/elechim/curb_test/bags/crosslab-1130_2026-12-11_essential/` (8.27 GB, all topics, colour as JPEG), zip deleted
+  with Michele's OK. Freed disk first with Michele's OK (old curb_test runs, caches, `~/.cache/jo_sim_media`).
+  Survey, replay, sweep and findings: `docs/crosslab_2026-12-11.md`.
+- `5d4c683` Raw colour input (`color_format` raw|compressed, `hivis_color_detector/color_input.hpp`, 4 gtests); live
+  defaults raw colour and `wheel_odom_topic` `/odometry/filtered`. `eval/replay_live.sh` (live.launch.py on a new-stack
+  bag, domain 64, timed lock calls, `RAW_COLOR=1`). Recorder stopped with SIGTERM (background jobs ignore SIGINT).
+- `6fb69bb` `eval/make_crosslab_video.py` (narrated, cameras + top view + state).
+- `02b1c84` People tracker fixture memory (shapeless taped spots). Checked on all 5 bags with the same parameters
+  (`eval/people_all.sh`): labelled bags identical. Re-joining tracks and a near-robot car-like exemption were tried and
+  dropped. Michele: "implement them only if they hold for the general case and are not tailored for this bags".
+- jo-zotac: adapter `experiments/operator_follow/launch/jo.launch.py` rewritten for their rule 6 (every argument
+  explicit; overrides only as `operator_follow_<arg>`); their maintainer committed it with ref `5d4c683` (c51ef92).
+  The ref bump `5d4c683` -> `02b1c84` in `experiment.yaml` is **uncommitted in `~/jo-zotac`** (check: OK); the
+  jo-zotac session has ended, so tell the next one.
+- Found (not fixed, waiting for Michele): a standing operator can't lock on the new robot (head above the top lidar
+  ring in the zone, height discarded). See "Next session" 1.
 
 ## Done on 2026-12-04 (commits on `main`)
 - `f08f397` Git set up; private repo https://github.com/mlisi1/operator_follow.
@@ -37,8 +56,8 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   `/follow/trajectories` explicitly. Checked on a private domain: only `/follow/trajectories`; no node of ours
   publishes on an absolute name. Asked by jo-zotac (note `JO_ZOTAC_NOTES.md`, now deleted).
 - jo-zotac (branch `dev`, f8d8e33) now takes algorithms as **experiments**: `experiments/<name>/experiment.yaml`
-  (handbook `jo-zotac/docs/stack/experiments.md`). Our manifest is a draft in `jo-zotac/drafts/operator_follow/`
-  (git-excluded), pinned at `660cd8f`; apt deps come from our package.xml via rosdep (MPPI covered).
+  (handbook `jo-zotac/docs/stack/experiments.md`). Our manifest was then a git-excluded draft pinned at `660cd8f`;
+  it is now committed in jo-zotac as `experiments/operator_follow/` (924ba13, then c51ef92 at `5d4c683`). apt deps come from our package.xml via rosdep (MPPI covered).
   - Their adapter does NOT wrap our launch in `/follow`: only our Nav2 is under `/follow`; detector/tracker topics
     are listed at their root names (`/operator_tracker/state`, `/front_depth/obstacles`, ...).
   - `road_edge_msgs` is optional in our build (`find_package QUIET`). Without it: straight-line goals only, no
@@ -111,53 +130,46 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   - Limit: curb_test's 10 m grid keeps goals within about 5 m ahead.
 
 ## Next session
-1. **Live tests (lab, then field)**:
-   - Ask Michele how the lab test went, or if it is still to happen.
-   - If not done: did Michele confirm the integration to jo-zotac? Answer jo-zotac's questions.
-   - jo-zotac's experiment manifest pins `660cd8f`: after any change to topics/deps/launch args, push and tell
-     them the new commit (see "Done on 2026-12-10").
-   - Never wire or command the base ourselves.
-   - Reference: `docs/live_test_2026-12-09.md`.
-2. **After the tests: survey the recordings.**
-   - M0-style checks first:
-     - tape intensity above 100 on the new stack;
-     - camera aim: re-fit pitch/yaw fix on a person (the new-stack values are September's);
-     - raw depth.
-   - Then the whole pipeline on them (`profile:=new_stack`).
-   - Strip the bags as Michele's rule says: ask curb_test for their topics, then reindex, check, delete the zip.
-   - If there was a field test: the first closed-loop data. Check standoff, speed and stops against the gate log.
-3. **Standalone Nav2 open points** (`docs/M4_status.md`):
-   - The 6 plans on inscribed cells: check each against the costmap of its own time (record its stamp per plan).
-   - Who cancels the Nav2 task on a hold. Now it only restarts (`follow_nav_starter`); decide with curb_test or
-     the higher level.
-   - Two "goal outside bounds" ends remain (stale goal during holds).
-4. **curb_test `edge_guard`**: pushed (curb_test `main` 0b76a46; `src/road_edge_guard`, `src/road_edge_msgs/msg/GuardStatus.msg`). Wire it now:
-   - hold on GuardStatus STALE/LETHAL;
-   - cap our speed by `/edge_guard/speed_limit`;
-   - Their numbers on our strada mission came on 2026-12-09 (runs `~/curb_test/runs/elevation_20261209_155659_strada_op`
-     and `..._160208_strada_noop`):
-     - the guard changed ~11% of moving commands and stopped 1.5-2.3%;
-     - same numbers with the operator disc on and off;
-     - no "ghost" lethal left behind the person.
-     - But strada can't test the disc: the operator was a median 10.6 m ahead, 12-14 m at every guard event,
-       outside their 10x10 m grid.
-     - Their guard events: 57.9-64.1 s (their GLIM pose trouble), 94.5-97.3 s (a false LETHAL blob they're
-       investigating), 153.5-157.5 s (edge_gap).
-     - Testing the disc needs a bag with closer following (~2.5 m): the live field test may give one.
-5. **IR bags** (alternating emitter + infra1), if they ever come: M0-style checks, then the pipeline, then the IR cue.
-   The emitter mode is a jo-zotac camera change that needs Michele's OK.
-6. Optional:
-   - a mission on prato-curva-1219 for the M4 checks and the Nav2 replay;
-   - track-end drift (only with more labelled bags);
-   - Michele: people markers in RViz (`eval/run_demo.sh 3`).
+1. **Standing handshake fix (asked, no answer yet).** Michele was asked whether a top-truncated height >= 1.4 m may
+   count as a person's height for the standing check (`tracker.hpp` `locking()`, `n_height` / `height_ok`). If yes:
+   implement it, then re-run the lock sweep (a request every 2.5 s, like the one in `docs/crosslab_2026-12-11.md`) on
+   all bags and check no new lock on a post/sign (Michele's rule: only if it holds generally). Add a gtest.
+2. **Live lock requests**: ask Michele whether he called `/operator_tracker/lock` during the Crosslab test. If yes,
+   it never reached the tracker (container / service call): raise it with jo-zotac.
+3. **jo-zotac**: the ref bump to `02b1c84` is uncommitted in `~/jo-zotac`; tell the jo-zotac session (and
+   after every change to topics/deps/launch args: push, update adapter + ref, `python3 docker/utils/experiments/jo_exp.py check operator_follow`).
+4. **Next recordings** (tell Michele / jo-zotac): record compressed colour (raw images made the recorder drop 8 % of
+   the lidar), use the record list in `docs/live_test_2026-12-09.md`; the IR cue needs alternating emitter mode
+   (camera change, Michele's OK). A field test with the operator walking away would give the first moving-robot data.
+5. Walkers close beside the robot get new ids: clusters merge with nearby structure (car-like > 1.6 m) and no camera
+   sees the sides. Proper fix = splitting merged clusters in `reflective_cluster_detector` (general), not near-robot rules.
+6. **curb_test `edge_guard`**: pushed (curb_test `main` 0b76a46; `src/road_edge_guard`, `src/road_edge_msgs/msg/GuardStatus.msg`). Wire it:
+   - hold on GuardStatus STALE/LETHAL; cap our speed by `/edge_guard/speed_limit`;
+   - their numbers on our strada mission (runs `~/curb_test/runs/elevation_20261209_155659_strada_op`, `..._160208_strada_noop`):
+     guard changed ~11 % of moving commands, stopped 1.5-2.3 %; disc untestable on strada (operator 10-14 m ahead).
+   - curb_test also plans a manifest proposal for us: `after: [curb_test]` + edges topic `/curb_test/edge_tracker/edges`
+     (apply with the maintainer's OK).
+7. **Standalone Nav2 open points** (`docs/M4_status.md`): the 6 plans on inscribed cells; who cancels the Nav2 task
+   on a hold; two "goal outside bounds" ends.
+8. Optional: single-frame IR "dotted band" cue on the Crosslab infra images; re-fit camera pitch/yaw on Crosslab
+   (`live_new_stack.yaml` still has September's corrections); a mission on prato-curva-1219.
 
 ## Open questions for Michele
-- Lab/field test: when, and the results. Is the flag mounted on the robot now (`lidar_min_range`)?
+- Standing handshake fix (truncated height as lower bound): OK to implement? (asked 2026-12-11)
+- Crosslab: were lock requests made live? Field test: when? Is the flag mounted on the robot now (`lidar_min_range`)?
 - Video 3 is open loop (commands shown, the robot as recorded). Is it what he wanted? Ready at
   `eval/out/video/operator_follow_nav2_standalone.mp4`.
 - **curva-1219 labels:** id 1 at 153.1/161.5 s and id 2 at 58.6 s look like other people (orange vest + jeans =
   id 3?). Vest classes for the 4 ids (the meta file has none). Never edit labels ourselves.
-- Recordings: IR bags (alternating emitter + infra1 images).
+- Recordings: IR bags need alternating emitter mode (Crosslab had the emitter always on).
+
+## What Michele said on 2026-12-11
+- The bag was on OneDrive (44.6 GB); he downloaded it himself. OK to delete old curb_test runs (keeping curb_test's
+  references), caches and `~/.cache/jo_sim_media`, and the zip after stripping.
+- "Be careful not to OOM the pc while reading it" (reading was capped at 8 GB, one message at a time).
+- Wanted the topics fixed and the replay rerun here; then the IR check and a video. He saw false detections and lost
+  tracking in it: fix **only if it holds for the general case, not tailored to these bags**.
+- Video for sharing: ~7 MB is fine (less compression than 2.9 MB).
 
 ## What Michele said on 2026-12-07
 - IR bags: not ready yet.
@@ -206,6 +218,12 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
   5.2 front depth (8.7 before this rule).
 - No operator pose / goal after 0.3 s without an observation; the prediction slows down (no chasing a prediction).
 - Orange vs yellow is not a priority (Michele); colour safety rules stay as they are.
+- Live colour input is raw `sensor_msgs/Image` (2026-12-11): jo-zotac's rule asks for uncompressed inputs, and it
+  costs 2 ms instead of 12 ms per frame. Bags still use `color_format:=compressed`.
+- Fixtures are defined by shape (taped, NOT person-shaped, fixed spot >= 10 s): standing workers are person-shaped
+  and must never become fixtures (prato-curva surveyors).
+- Every new rule is judged on all bags with the same parameters (`eval/people_all.sh`); a rule that only helps the
+  bag that showed the problem is dropped (Michele, 2026-12-11).
 
 ## Tried and rejected
 - Early unconfirm of people after 25 observations within 10 m with no cue (drift fix): it split still workers
@@ -217,6 +235,10 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - "Depth supplies the shape" for lidar clusters that fail the shape test: only ~15 cases per bag, not worth it.
 - Fixed torso box for colour: camera aim was about 1 degree off, so it missed yellow vests. Now the largest patch.
 - Camera clicks in the label tool with a guessed distance: they caused most bad labels. Now refused.
+- Shape-blind fixture memory (2026-12-11): dropped prato-curva surveyors standing near a van (-119 person-seconds).
+- Re-joining a dropped confirmed track to a new nearby track (2026-12-11): Crosslab gave the walker's id to a 1.8 m
+  reflective object beside the robot.
+- No car-like test within 2 m of the robot (2026-12-11): the long cluster was person + wall; no general reason.
 
 ## Known problems and limits
 - **Generality not shown.** Colour thresholds, the tape rule, camera aim corrections and today's colour gate were
@@ -232,8 +254,11 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 - Not measured: an operator lock walking through the blind wedge. Live `depth_format: raw` untested.
 - The M0 scripts' image projection still has the fold bug (`camgeom.py` is fixed). M0 colour statistics are suspect.
 - `m1_eval.py` precision is valid only where everyone is labelled.
-- **Never run on the robot**: live timing, raw depth, the new-stack camera aim and tape intensity are all unverified.
-  The Nav2 checks are open loop (robot as recorded); no closed-loop run with Nav2 exists.
+- **Ran on the robot once (Crosslab 2026-12-11, robot still)**: detections at 10 Hz, colour worked; no lock was
+  requested, so no live following yet. Camera aim on the new stack, raw depth quality and closed-loop Nav2 are still
+  unverified.
+- A standing operator cannot lock on the new robot (top-truncated height in the zone); fix proposed, not applied.
+- The Crosslab recorder dropped 8 % of lidar clouds: replays of that bag show a false "no input" at 73.7 s.
 - Nav2 standalone: 6 plans touch inscribed cells in the strada replay (probably costmap timing, not proven); the
   follow task can end on a stale goal during holds (`follow_nav_starter` restarts it); MPPI may turn the long way
   round for a target almost straight behind.
@@ -250,9 +275,9 @@ Start here. Rules are in `CLAUDE.md`: no machine learning, bags only, never comm
 ## Commands
 ```
 cd /home/elechim/operator_follow && source /opt/ros/jazzy/setup.bash && source /home/elechim/curb_test/install/setup.bash && colcon build && source install/setup.bash
-colcon test && colcon test-result                                                            # 130 C++ tests in all
-./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests
-./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 14 tests
+colcon test && colcon test-result                                                            # 138 tests in all (2026-12-11)
+./build/reflective_cluster_detector/test_detector; ./build/hivis_color_detector/test_color   # 19, 8 tests (+ test_color_input 4)
+./build/operator_tracker/test_tracker; ./build/operator_tracker/test_people                  # 34, 17 tests
 ./build/follow_goal_updater/test_follow_goal                                                 # 31 tests (build with curb_test/install sourced for corridor goals)
 ./build/depth_person_detector/test_depth_person                                              # 18 tests
 cd eval && python3 -m pytest -q test                                                         # 12 tests
@@ -271,18 +296,23 @@ python3 make_video.py out/video/operator_follow_mission.mp4                   # 
 python3 make_mission_video.py out/video/operator_follow_strada_mission.mp4    # ~117 s
 python3 make_nav2_video.py out/video/operator_follow_nav2_standalone.mp4     # ~85 s; needs out/m4_nav2/strada_video (m4_nav2.sh run)
 ./live_smoke.sh                                   # live.launch.py on a strada replay (domain 64): lock at 184 s, follows; out/live_smoke/
+RAW_COLOR=1 ./replay_live.sh /home/elechim/curb_test/bags/crosslab-1130_2026-12-11_essential crosslab-1130_raw "1 55 111 125"   # new-stack replay, domain 64, ~2.5 min
+python3 tracker_input.py /home/elechim/curb_test/bags/crosslab-1130_2026-12-11_essential out/replay_live/crosslab-1130_raw/out_bag out/depth/crosslab-1130/in_front_back.txt --odom=/glim_ros/odometry/local --imu=0,0
+./people_all.sh <tag> [tracker_offline opts]       # people tracking on all 5 bags, same parameters -> out/people_all/<tag>/ (baseline/final from 2026-12-11)
+python3 make_crosslab_video.py /home/elechim/curb_test/bags/crosslab-1130_2026-12-11_essential out/replay_live/crosslab-1130_raw/out_bag out/video/crosslab-1130.mp4 1.5
 # live on the robot (jo-zotac integrates): ros2 launch operator_tracker live.launch.py [profile:=new_stack] [lidar_min_range:=1.3 if the flag is on]
 python3 depth_review.py <bag_dir> <cand_bag> <out.jpg> [n] --cam=front|back; python3 rear_depth_survey.py <bag_dir> <out> t...
 python3 lidar_blind.py <bag_dir> t1 t2 ...; python3 people_missed.py <in.txt> <cache.npz> <out.jpg>
 ```
-Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`: prato-strada, prato-curva, prato-curva-1138, prato-curva-1219).
+Bags: `/home/elechim/curb_test/bags/` (`<name>_2026-09-24_essential`: prato-strada, prato-curva, prato-curva-1138, prato-curva-1219;
+new stack: `crosslab-1130_2026-12-11_essential`, colour as JPEG `/compressed`, raw depth and infra).
 curb_test runs with traversability + edges: `/home/elechim/curb_test/runs/elevation_20261207_*_paint*` (one per bag).
-Detections with front/back depth: `eval/out/depth/{prato-strada,prato-curva,prato-curva-1138,prato-curva-1219}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
+Detections with front/back depth: `eval/out/depth/{prato-strada,prato-curva,prato-curva-1138,prato-curva-1219,crosslab-1130}/` (older: `eval/out/m3/`, `eval/out/rear/`, `eval/out/m1/`).
 Everything in `eval/out/` can be regenerated.
 
 ## Running jobs
-None of ours at handoff (checked 2026-12-09 evening). ROS domains 73-76 belong to the curb_test session: never run there.
-Our replays use domain 62 (`run_demo.sh`), 63 (`m4_nav2.sh`), 64 (`live_smoke.sh`), the detectors one domain per parallel run (`run_detector.sh`).
+None of ours at handoff (checked 2026-12-11). ROS domains 73-76 belong to the curb_test session: never run there.
+Our replays use domain 62 (`run_demo.sh`), 63 (`m4_nav2.sh`), 64 (`live_smoke.sh`, `replay_live.sh`), the detectors one domain per parallel run (`run_detector.sh`).
 
 ## Git
 Branch `main`, private remote https://github.com/mlisi1/operator_follow. `build/`, `install/`, `log/`, `eval/out/` are
