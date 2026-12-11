@@ -5,9 +5,18 @@
 // vest colour) builds up over several scans AND tape was seen in a few of them. UNSURE: orange but no
 // tape yet (often a distant worker), or tape on something that never moved and shows no vest colour
 // (post, sign). Yellow without tape counts for nothing: sunlit plants look the same.
+//
+// Fixtures: spots (fixed frame) where taped clusters WITHOUT a person's shape keep appearing for a long time, never on
+// a confirmed person (signs, delineators, plates, reflective furniture). Tape on a shapeless cluster at a fixture is no
+// evidence: a confirmed track that ends up on one (its person walked past and on, Crosslab 2026-12-11) expires after
+// cue_timeout instead of living on the fixture's tape, and the fixture no longer shows as an unsure person. Person-shaped
+// clusters are never fixtures (people standing still for minutes, prato-curva surveyors: 94-99 % person-shaped, the
+// Crosslab fixtures 2-7 %), and their tape always counts. Vest colour always counts.
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <unordered_map>
 #include <vector>
 #include "operator_tracker/tracker.hpp"  // Obs, Pose2
 
@@ -30,6 +39,11 @@ struct PeopleParams {
   double keep = 3.0, keep_unconfirmed = 0.6; // unseen tracks are kept this long [s]
   double coast_after = 0.5, coast_tau = 1.0; // unseen longer than coast_after: velocity decays with coast_tau [s]
   double max_vel_var = 4.0;                  // cap on the velocity variance [m^2/s^2]
+  double fixture_cell = 0.5;                 // fixture memory grid [m]; a fixture covers its cell and the 8 around it
+  double fixture_age = 10.0;                 // taped clusters seen in a cell over at least this span... [s]
+  int fixture_hits = 10;                     // ...in at least this many scans (shapeless, none on a confirmed track)
+  double fixture_forget = 60.0;              // no taped cluster in a cell for this long: forgotten [s]
+  bool fixtures = true;                      // false: the old behaviour (every tape is evidence)
 };
 
 struct Person {
@@ -47,13 +61,25 @@ class PeopleTracker {
  public:
   explicit PeopleTracker(const PeopleParams& p = PeopleParams()) : P_(p) {}
   const std::vector<Person>& people() const { return T_; }
-  void reset() { T_.clear(); t_ = -1; }
+  void reset() { T_.clear(); F_.clear(); t_ = -1; }
+  bool atFixture(double x, double y) const {
+    if (!P_.fixtures) return false;
+    const int64_t cx = cell(x), cy = cell(y);
+    for (int64_t dx = -1; dx <= 1; ++dx) for (int64_t dy = -1; dy <= 1; ++dy) {
+      auto it = F_.find(key(cx + dx, cy + dy));
+      if (it != F_.end() && it->second.n >= P_.fixture_hits && it->second.t_last - it->second.t_first >= P_.fixture_age) return true;
+    }
+    return false;
+  }
 
   void update(double t, std::vector<Obs> obs) {
     if (t <= t_) { if (t < t_ - 1.0) reset(); else return; }
     t_ = t;
     obs.erase(std::remove_if(obs.begin(), obs.end(), [&](const Obs& o) { return !(o.geometry || o.tape) || o.range > P_.max_range; }), obs.end());
     mergeObs(obs);
+    // Tape at a known fixture is no evidence (decided before this scan's own tape is added to the memory).
+    std::vector<char> fixed(obs.size(), 0);
+    for (size_t o = 0; o < obs.size(); ++o) if (obs[o].tape && !obs[o].geometry && atFixture(obs[o].x, obs[o].y)) fixed[o] = 1;
     for (auto& k : T_) predict(k, t);
     struct Pair { double c; size_t k, o; };
     std::vector<Pair> pairs;
@@ -67,14 +93,21 @@ class PeopleTracker {
     }
     std::sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.c < b.c; });
     std::vector<char> ku(T_.size(), 0), ou(obs.size(), 0);
-    for (auto& p : pairs) if (!ku[p.k] && !ou[p.o]) { ku[p.k] = ou[p.o] = 1; correct(T_[p.k], obs[p.o], t); }
-    for (size_t o = 0; o < obs.size(); ++o) if (!ou[o]) {
+    std::vector<int> owner(obs.size(), -1);
+    for (auto& p : pairs) if (!ku[p.k] && !ou[p.o]) { ku[p.k] = ou[p.o] = 1; owner[p.o] = int(p.k); }
+    for (size_t o = 0; o < obs.size(); ++o)
+      if (obs[o].tape && !obs[o].geometry && (owner[o] < 0 || T_[owner[o]].status != CONFIRMED)) remember(obs[o], t);
+    for (size_t o = 0; o < obs.size(); ++o) if (fixed[o]) obs[o].tape = false;
+    for (size_t o = 0; o < obs.size(); ++o) if (owner[o] >= 0) correct(T_[owner[o]], obs[o], t);
+    for (size_t o = 0; o < obs.size(); ++o) if (owner[o] < 0) {
       Person k; k.id = next_++; k.x = k.x0 = obs[o].x; k.y = k.y0 = obs[o].y; k.t = k.t_first = t;
       T_.push_back(k); touch(T_.back(), obs[o], t);
     }
+    forget(t);
     dropDuplicates();
     T_.erase(std::remove_if(T_.begin(), T_.end(), [&](const Person& k) {
       return t - k.t_seen > (k.status == CONFIRMED ? P_.keep : P_.keep_unconfirmed); }), T_.end());
+
   }
 
  private:
@@ -132,6 +165,21 @@ class PeopleTracker {
       T_.erase(T_.begin() + j);
     }
   }
-  PeopleParams P_; std::vector<Person> T_; double t_ = -1; int next_ = 1;
+  struct Cell { double t_first = 0, t_last = 0; int n = 0; };
+  int64_t cell(double v) const { return int64_t(std::floor(v / P_.fixture_cell)); }
+  static int64_t key(int64_t x, int64_t y) { return (x << 32) ^ (y & 0xffffffff); }
+  void remember(const Obs& o, double t) {
+    if (!P_.fixtures) return;
+    auto& c = F_[key(cell(o.x), cell(o.y))];
+    if (c.n == 0) c.t_first = t;
+    if (t > c.t_last) { c.t_last = t; ++c.n; }   // one hit per scan
+  }
+  void forget(double t) {
+    if (F_.empty() || t - forgot_ < 5.0) return;
+    forgot_ = t;
+    for (auto it = F_.begin(); it != F_.end();) it = t - it->second.t_last > P_.fixture_forget ? F_.erase(it) : std::next(it);
+  }
+  PeopleParams P_; std::vector<Person> T_; double t_ = -1, forgot_ = -1e9; int next_ = 1;
+  std::unordered_map<int64_t, Cell> F_;
 };
 }  // namespace opt

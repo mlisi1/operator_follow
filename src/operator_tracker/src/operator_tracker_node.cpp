@@ -52,6 +52,8 @@ class OperatorTrackerNode : public rclcpp::Node {
     i("people.min_tape", Q.min_tape); i("people.min_shape", Q.min_shape); d("people.min_motion", Q.min_motion);
     d("people.keep", Q.keep); d("people.keep_unconfirmed", Q.keep_unconfirmed);
     d("people.coast_after", Q.coast_after); d("people.coast_tau", Q.coast_tau); d("people.max_vel_var", Q.max_vel_var);
+    d("people.fixture_cell", Q.fixture_cell); d("people.fixture_age", Q.fixture_age); i("people.fixture_hits", Q.fixture_hits);
+    d("people.fixture_forget", Q.fixture_forget); Q.fixtures = declare_parameter("people.fixtures", Q.fixtures);
     people_ = opt::PeopleTracker(Q);
     pub_pose_ = create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>("~/operator_pose", 10);
     // ground velocity of the operator (odom-frame track velocity rotated into base_link; not relative to the robot)

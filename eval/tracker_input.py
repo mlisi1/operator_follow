@@ -3,6 +3,7 @@
 usage: tracker_input.py <source_bag> <candidates_bag> <out.txt> [--depth=front,back|none] [--depth-dedup=0.8] [--depth-any]
        (--depth-any: also depth people without vest colour; default needs colour, as operator_tracker_node)
        [--drop-lidar=t0,t1]  (bag-relative seconds: remove all lidar candidates then, to test depth redundancy)
+       [--odom=/glim_ros/odom] [--imu=0.222,0.026]  (new stack: --odom=/glim_ros/odometry/local --imu=0,0, child base_link)
 Depth candidates (flag 64) of the chosen cameras, when recorded, are added to the nearest lidar scan (within 0.1 s),
 moved with the robot pose, and dropped when a lidar or earlier depth candidate lies within depth-dedup metres
 (same person). Same rule as operator_tracker_node."""
@@ -15,8 +16,9 @@ CAMS = [] if CAMS == 'none' else CAMS.split(',')
 DROP = next((tuple(map(float, o.split('=')[1].split(','))) for o in opts if o.startswith('--drop-lidar=')), None)
 ANY = '--depth-any' in opts
 DEDUP = float(next((o.split('=')[1] for o in opts if o.startswith('--depth-dedup=')), 0.8))
-IMU = np.array([0.222, 0.026]); G = []
-for _, m, _ in reader(src, ['/glim_ros/odom']):
+IMU = np.array([float(v) for v in next((o.split('=')[1] for o in opts if o.startswith('--imu=')), '0.222,0.026').split(',')]); G = []
+ODOM = next((o.split('=')[1] for o in opts if o.startswith('--odom=')), '/glim_ros/odom')
+for _, m, _ in reader(src, [ODOM]):
     q, p = m.pose.pose.orientation, m.pose.pose.position
     yaw = np.arctan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z)); c, s = np.cos(yaw), np.sin(yaw)
     G.append((stamp(m), p.x - c*IMU[0] + s*IMU[1], p.y - s*IMU[0] - c*IMU[1], yaw))

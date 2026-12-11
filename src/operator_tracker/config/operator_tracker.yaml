@@ -83,3 +83,8 @@ operator_tracker:
     people.coast_after: 0.5         # unseen longer: velocity decays... [s]
     people.coast_tau: 1.0           # ...with this time constant [s]
     people.max_vel_var: 4.0         # cap on the velocity variance [m^2/s^2]
+    people.fixtures: true           # tape on a shapeless cluster at a fixture (sign, post, plate, furniture) is no evidence
+    people.fixture_cell: 0.5        # fixture memory grid in the odom frame [m]; a fixture covers its cell and the 8 around it
+    people.fixture_age: 10.0        # taped clusters seen in a cell over at least this span... [s]
+    people.fixture_hits: 10         # ...in at least this many scans (not person-shaped, none on a confirmed track): a fixture
+    people.fixture_forget: 60.0     # no taped cluster in a cell for this long: forgotten [s]

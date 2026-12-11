@@ -8,15 +8,15 @@
 #include "operator_tracker/people.hpp"
 #include "operator_tracker/tracker.hpp"
 int main(int argc, char** argv) {
-  double rbc = 1; opt::Params P; const bool people = argc > 1 && std::string(argv[1]) == "people"; opt::PeopleParams PP;
+  double rbc = 1, fx = 1, fxh = 10; opt::Params P; const bool people = argc > 1 && std::string(argv[1]) == "people"; opt::PeopleParams PP;
   std::map<std::string, double*> m{{"zone_x_min", &P.zone_x_min}, {"zone_x_max", &P.zone_x_max},
     {"zone_y_min", &P.zone_y_min}, {"zone_y_max", &P.zone_y_max}, {"tape_timeout", &P.tape_timeout},
-    {"lock_min_motion", &P.lock_min_motion}, {"gate_max", &P.gate_max}, {"color_only_max", &P.color_only_max}, {"drop_lock", &P.drop_lock}, {"cue_timeout", &PP.cue_timeout},
+    {"lock_min_motion", &P.lock_min_motion}, {"gate_max", &P.gate_max}, {"color_only_max", &P.color_only_max}, {"drop_lock", &P.drop_lock}, {"cue_timeout", &PP.cue_timeout}, {"fixture_age", &PP.fixture_age}, {"fixture_forget", &PP.fixture_forget}, {"fixtures", &fx}, {"fixture_hits", &fxh},
     {"resume_min_x", &P.resume_min_x}, {"resume_by_color", &rbc}};
   for (int i = people ? 2 : 1; i < argc; ++i) { std::string a = argv[i]; auto e = a.find('=');
     if (e == std::string::npos || !m.count(a.substr(0, e))) { std::cerr << "unknown " << a << "\n"; return 1; }
     *m[a.substr(0, e)] = std::stod(a.substr(e + 1)); }
-  P.resume_by_color = rbc != 0; opt::PeopleTracker pt(PP); opt::Tracker k(P); std::string c; double t;
+  P.resume_by_color = rbc != 0; PP.fixtures = fx != 0; PP.fixture_hits = int(fxh); opt::PeopleTracker pt(PP); opt::Tracker k(P); std::string c; double t;
   while (std::cin >> c >> t) {
     if (c == "L") {  // "L t" or "L t x_min x_max y_min y_max" (zone for this request)
       std::string rest; std::getline(std::cin, rest); double z[4];

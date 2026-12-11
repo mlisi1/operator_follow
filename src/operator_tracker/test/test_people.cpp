@@ -55,3 +55,23 @@ TEST(People, ReconfirmationAfterCueTimeoutIsANewPerson) { PeopleTracker k; doubl
   for (int i = 0; i < 60; ++i) k.update(t += .1, {ob(10, 1.6 + .03 * i, false)});   // no cue for 6 s, walking
   for (int i = 0; i < 30; ++i) k.update(t += .1, {ob(10, 3.4 + .03 * i, true)});    // someone with tape there
   ASSERT_EQ(conf(k).size(), 1u); EXPECT_NE(conf(k)[0].id, id); }
+// Fixtures: taped clusters without a person's shape at one spot for a long time (sign, post, reflective furniture).
+static Obs fix(double x, double y) { Obs o = ob(x, y, true); o.geometry = false; return o; }
+TEST(People, ShapelessTapedFixtureStopsShowing) { PeopleTracker k;
+  for (int i = 1; i < 200; ++i) k.update(.1 * i, {fix(-3, 0)});   // 20 s
+  for (auto& p : k.people()) EXPECT_EQ(p.status, CANDIDATE); }
+// A confirmed person walks onto a fixture and on, out of sight: the track must not live on the fixture's tape.
+static int ghostSeconds(bool fixtures) { PeopleParams P; P.fixtures = fixtures; PeopleTracker k(P); double t = 0;
+  for (int i = 1; i < 150; ++i) k.update(t += .1, {fix(-3, 0)});                                   // fixture known
+  for (int i = 0; i < 40; ++i) k.update(t += .1, {fix(-3, 0), ob(-3, 4 - .1 * i, i % 2, 1)});      // person walks to it
+  int n = 0; for (int i = 0; i < 200; ++i) { k.update(t += .1, {fix(-3, 0)}); n += !conf(k).empty(); }  // and is gone
+  return n / 10; }
+TEST(People, GhostOnFixtureExpires) { EXPECT_LE(ghostSeconds(true), 6); EXPECT_GE(ghostSeconds(false), 15); }
+// A worker standing still for minutes (taped, person-shaped), far away: no vest colour for 15 s (unsure, so not on a
+// confirmed track), then colour only every 8 s, longer than cue_timeout. His tape must keep counting (prato-curva).
+TEST(People, StandingWorkerIsNeverAFixture) { PeopleTracker k; double t = 0; int id = 0;
+  for (int i = 0; i < 150; ++i) k.update(t += .1, {ob(15, -3, true)});
+  for (int i = 0; i < 3; ++i) k.update(t += .1, {ob(15, -3, true, 2)});
+  ASSERT_EQ(conf(k).size(), 1u); id = conf(k)[0].id;
+  for (int i = 0; i < 600; ++i) { k.update(t += .1, {ob(15, -3, true, i % 80 == 0 ? 2 : 0)}); ASSERT_EQ(conf(k).size(), 1u); }
+  EXPECT_EQ(conf(k)[0].id, id); }
