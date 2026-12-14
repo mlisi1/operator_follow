@@ -13,6 +13,7 @@
   <depend>visualization_msgs</depend>
   <depend>tf2_ros</depend>
   <depend>operator_follow_msgs</depend>
+  <!-- bunker_msgs (Jo's base driver, built from source in the jo-zotac image) is optional: rc_lock_trigger_node only -->
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>depth_person_detector</exec_depend>
   <exec_depend>reflective_cluster_detector</exec_depend>

@@ -46,6 +46,11 @@ ARGS = [  # name, default, meaning
     ('back_depth', '/back_camera/camera/aligned_depth_to_color/image_raw', 'back aligned depth'),
     ('zone_x_min', '1.5', 'handshake zone in base_link [m]'), ('zone_x_max', '3.0', ''),
     ('zone_y_min', '-1.0', ''), ('zone_y_max', '1.0', ''),
+    ('rc_lock', 'false', 'true: an RC switch flip calls the lock (down) / release (up) service; needs bunker_msgs (Jo). '
+                         'Any RC change also confirms the RC for the base safe mode'),
+    ('rc_switch', 'swd', 'RC switch for rc_lock: swa | swc | swd (never swb: CAN/RC driving)'),
+    ('rc_topic', '/bunker_rc_state', 'bunker_msgs/BunkerRCState'),
+    ('rc_status_topic', '/bunker_status', 'bunker_msgs/BunkerStatus (RC signal loss bit)'),
 ]
 
 
@@ -96,5 +101,8 @@ def generate_launch_description():
                           'speed.max': V(C('speed_max'), value_type=float),
                           'costmap_topic': '/follow/global_costmap/costmap'}],
              remappings=[('speed_limit', '/follow/speed_limit')]),
+        Node(package='operator_tracker', executable='rc_lock_trigger_node', name='rc_lock_trigger', output='screen',
+             condition=IfCondition(C('rc_lock')),
+             parameters=[sim, {'switch': C('rc_switch'), 'rc_topic': C('rc_topic'), 'status_topic': C('rc_status_topic')}]),
         nav2,
     ])
