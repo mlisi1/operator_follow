@@ -1,4 +1,5 @@
-// RC switch (default SWD) -> /operator_tracker/lock and /release. Subscribe-only on the base's topics.
+// RC switch (default SWD) -> /operator_tracker/lock. Subscribe-only on the base's topics.
+// Positional switch: one lock request per flip away from the resting position; back to rest only re-arms.
 // Built only when bunker_msgs is found (the jo-zotac image builds it from source).
 //
 // Validity of a reading (jo-zotac, bunker_ros2 baaa034): /bunker_rc_state comes from a 50 Hz wall timer,
@@ -27,24 +28,29 @@ public:
     sw_ = declare_parameter<std::string>("switch", "swd");                 // swa | swb | swc | swd
     max_age_ = declare_parameter<double>("max_stamp_age", 0.5);           // CAN feed older than this: invalid [s]
     RcTriggerParams p;
-    p.lock_value = declare_parameter<int>("lock_value", 2);               // 2 = down
-    p.release_value = declare_parameter<int>("release_value", 0);         // 0 = up; -1 = never release
+    p.rest_value = declare_parameter<int>("rest_value", 0);               // resting position: 0 up, 1 middle, 2 down
     p.debounce = declare_parameter<double>("debounce", 0.3);
     trig_ = RcSwitchTrigger(p);
     if (sw_ == "swb") RCLCPP_WARN(get_logger(), "swb selects CAN/RC driving on the Bunker: do not use it for the lock");
     lock_ = create_client<Trigger>(declare_parameter<std::string>("lock_service", "/operator_tracker/lock"));
-    release_ = create_client<Trigger>(declare_parameter<std::string>("release_service", "/operator_tracker/release"));
     status_sub_ = create_subscription<BunkerStatus>(
         declare_parameter<std::string>("status_topic", "/bunker_status"), 10,
         [this](BunkerStatus::ConstSharedPtr m) { status_ = m; status_rx_ = now(); });
     rc_sub_ = create_subscription<BunkerRCState>(
         declare_parameter<std::string>("rc_topic", "/bunker_rc_state"), 10,
-        [this](BunkerRCState::ConstSharedPtr m) { onRc(*m); });
-    RCLCPP_INFO(get_logger(), "RC lock trigger on %s: value %d = lock, %d = release", sw_.c_str(), p.lock_value,
-                p.release_value);
+        [this](BunkerRCState::ConstSharedPtr m) { rc_rx_ = now(); onRc(*m); });
+    // No RC messages at all: say so (wrong topic, base driver down, bunker_msgs mismatch).
+    watch_ = create_wall_timer(std::chrono::seconds(2), [this] {
+      if ((now() - rc_rx_).seconds() > 2.0)
+        RCLCPP_WARN(get_logger(), "no %s for 2 s: the switch can't lock", rc_sub_->get_topic_name());
+    });
+    RCLCPP_INFO(get_logger(), "RC lock trigger on %s: rest position %s; flip away from it = lock, back to rest = re-arm",
+                sw_.c_str(), pos(p.rest_value));
   }
 
 private:
+  static const char* pos(int v) { return v == 0 ? "up" : v == 1 ? "middle" : v == 2 ? "down" : "?"; }
+
   int value(const BunkerRCState& m) const {
     if (sw_ == "swa") return m.swa;
     if (sw_ == "swb") return m.swb;
@@ -59,14 +65,17 @@ private:
     else if (!status_ || (t - status_rx_).seconds() > max_age_) why = "no fresh /bunker_status";
     else if (status_->error_code & BunkerStatus::ERROR_RC_SIGNAL_LOSS) why = "RC signal loss";
     const bool valid = why.empty();
-    if (valid != last_valid_) {
+    if (int(valid) != last_valid_) {
       if (valid) RCLCPP_INFO(get_logger(), "RC reading valid: flips of %s now count", sw_.c_str());
       else RCLCPP_WARN(get_logger(), "RC reading invalid (%s): flips ignored", why.c_str());
       last_valid_ = valid;
     }
     const RcEvent e = trig_.update(t.seconds(), value(m), valid);
+    if (trig_.changed())
+      RCLCPP_INFO(get_logger(), "%s %s%s", sw_.c_str(), pos(trig_.stable()),
+                  e == RcEvent::Lock ? ": lock request" : trig_.armed() ? ": at rest, armed" : ": away from rest, "
+                                                                                              "flip back to rest to arm");
     if (e == RcEvent::Lock) call(lock_, "lock");
-    else if (e == RcEvent::Release) call(release_, "release");
   }
 
   void call(const rclcpp::Client<Trigger>::SharedPtr& c, const char* what) {
@@ -86,10 +95,12 @@ private:
   std::string sw_;
   double max_age_;
   RcSwitchTrigger trig_;
-  bool last_valid_ = false;
+  int last_valid_ = -1;  // -1: nothing logged yet, so an invalid start is reported too
   BunkerStatus::ConstSharedPtr status_;
   rclcpp::Time status_rx_{0, 0, RCL_ROS_TIME};
-  rclcpp::Client<Trigger>::SharedPtr lock_, release_;
+  rclcpp::Time rc_rx_{0, 0, RCL_ROS_TIME};
+  rclcpp::Client<Trigger>::SharedPtr lock_;
+  rclcpp::TimerBase::SharedPtr watch_;
   rclcpp::Subscription<BunkerStatus>::SharedPtr status_sub_;
   rclcpp::Subscription<BunkerRCState>::SharedPtr rc_sub_;
 };

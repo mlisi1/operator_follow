@@ -49,7 +49,7 @@ ARGS = [  # name, default, meaning
     ('cmd_vel_out', 'cmd_vel_gated', 'gated velocity output, relative to /follow (default /follow/cmd_vel_gated, a dry run); '
                                       'a base topic (e.g. /cmd_vel) only when the humans running the test decide the robot drives'),
     ('cmd_vel_out_stamped', 'true', 'type of cmd_vel_out: true TwistStamped, false Twist (Jo\'s base takes Twist)'),
-    ('rc_lock', 'false', 'true: an RC switch flip calls the lock (down) / release (up) service; needs bunker_msgs (Jo). '
+    ('rc_lock', 'false', 'true: flipping an RC switch away from its rest position (up) calls the lock service once; back to rest re-arms; needs bunker_msgs (Jo). '
                          'Any RC change also confirms the RC for the base safe mode'),
     ('rc_switch', 'swd', 'RC switch for rc_lock: swa | swc | swd (never swb: CAN/RC driving)'),
     ('rc_topic', '/bunker_rc_state', 'bunker_msgs/BunkerRCState'),

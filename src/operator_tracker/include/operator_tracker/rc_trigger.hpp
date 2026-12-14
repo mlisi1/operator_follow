@@ -1,42 +1,52 @@
-// RC switch -> lock / release requests. A deliberate human flip, never automatic.
+// RC switch -> lock request. A deliberate human flip, never automatic.
 // No ROS here: the node feeds it the switch value and the validity of the RC reading.
 #pragma once
 
 namespace operator_tracker {
 
 struct RcTriggerParams {
-  int lock_value = 2;          // switch value that requests a lock (Bunker RC: 0 up, 1 middle, 2 down)
-  int release_value = 0;       // switch value that requests a release (-1: never release)
+  int rest_value = 0;          // the switch's resting position (Bunker RC: 0 up, 1 middle, 2 down)
   double debounce = 0.3;       // a new value must hold this long before it counts [s]
 };
 
-enum class RcEvent { None, Lock, Release };
+enum class RcEvent { None, Lock };
 
-// Edge detector on one RC switch.
-// - The first valid reading after start or after an invalid period is only remembered: a switch that is
-//   already down at start (or when the RC comes back) never locks.
-// - Invalid readings (stale CAN feed, RC signal loss, no status) reset it.
-// - Lock fires when the stable value becomes lock_value; release when it becomes release_value.
+// Positional switch, one request per flip away from rest:
+// - Lock fires once when the stable value leaves rest_value (to any other position).
+// - Going back to rest_value only re-arms it: no request. To lock again, flip back to rest, then away again.
+// - It must first see the switch at rest: a switch already away from rest at start (or when the RC comes back
+//   after an invalid period) never locks until it has been back to rest.
+// - Invalid readings (stale CAN feed, RC signal loss, no status) disarm it.
 class RcSwitchTrigger {
 public:
   explicit RcSwitchTrigger(const RcTriggerParams& p = {}) : p_(p) {}
 
   RcEvent update(double t, int value, bool valid) {
-    if (!valid) { have_ = false; return RcEvent::None; }
-    if (!have_) { have_ = true; stable_ = value; cand_ = value; cand_t_ = t; return RcEvent::None; }
+    changed_ = false;
+    if (!valid) { have_ = false; armed_ = false; return RcEvent::None; }
+    if (!have_) {
+      have_ = true; changed_ = true; stable_ = cand_ = value; cand_t_ = t;
+      armed_ = value == p_.rest_value;
+      return RcEvent::None;
+    }
     if (value != cand_) { cand_ = value; cand_t_ = t; }
     if (cand_ == stable_ || t - cand_t_ < p_.debounce) return RcEvent::None;
     stable_ = cand_;
-    if (stable_ == p_.lock_value) return RcEvent::Lock;
-    if (p_.release_value >= 0 && stable_ == p_.release_value) return RcEvent::Release;
-    return RcEvent::None;
+    changed_ = true;
+    if (stable_ == p_.rest_value) { armed_ = true; return RcEvent::None; }
+    if (!armed_) return RcEvent::None;
+    armed_ = false;
+    return RcEvent::Lock;
   }
 
-  bool armed() const { return have_; }
+  bool valid() const { return have_; }
+  bool armed() const { return armed_; }          // at rest: the next flip away locks
+  bool changed() const { return changed_; }      // the last update changed the stable value (or first reading)
+  int stable() const { return stable_; }
 
 private:
   RcTriggerParams p_;
-  bool have_ = false;
+  bool have_ = false, armed_ = false, changed_ = false;
   int stable_ = 0, cand_ = 0;
   double cand_t_ = 0.0;
 };
