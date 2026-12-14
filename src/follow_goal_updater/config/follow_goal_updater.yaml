@@ -1,4 +1,4 @@
-# follow_goal_updater (M4). Replay / simulation only: cmd_vel_gated is not wired to the robot.
+# follow_goal_updater (M4). cmd_vel_gated reaches a base only if the launcher remaps it there (live.launch.py cmd_vel_out).
 /**/follow_goal_updater:          # any namespace (the launch file uses /follow)
   ros__parameters:
     use_sim_time: true
@@ -37,3 +37,6 @@
     gate:
       lookahead: 1.0             # approach speed toward the operator <= (distance - standoff) / lookahead [s]
     cmd_vel_stamped: true        # Jazzy Nav2 publishes TwistStamped by default
+    cmd_vel_out_stamped: true    # type of cmd_vel_gated: true TwistStamped, false Twist (a base that takes Twist)
+    cmd_in_timeout: 0.25         # no cmd_vel_in for this long: the gate publishes zero by itself [s]
+    cmd_rate: 20.0               # rate of those zero commands (watchdog), also while not FOLLOWING [Hz]

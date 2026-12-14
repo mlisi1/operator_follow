@@ -9,7 +9,9 @@
 //      cmd_vel_in (Nav2's controller output).
 // Out: goal_update (PoseStamped, global frame) for the follow-point behavior tree, speed_limit (nav2 SpeedLimit),
 //      ~/markers, ~/status, and cmd_vel_gated: the controller command after the hard gate (zero unless FOLLOWING,
-//      speed <= operator + margin, never closing below the standoff). The gated output is a relative topic that
+//      speed <= operator + margin, never closing below the standoff). The gate also publishes zero by itself (watchdog,
+//      cmd_rate) while its input is older than cmd_in_timeout or the state is not FOLLOWING, at once when the state
+//      leaves FOLLOWING, and before shutdown: a base without a command timeout never keeps a stale nonzero command. The gated output is a relative topic that
 //      nothing on the robot listens to by default: this package never drives the real robot.
 #include <cmath>
 #include <memory>
@@ -59,7 +61,10 @@ class FollowGoalUpdater : public rclcpp::Node {
     op_timeout_ = d("operator_timeout", 0.5); edge_timeout_ = d("edge_timeout", 0.6);
     lethal_min_ = declare_parameter<int>("costmap.lethal_min", 99);
     border_ = d("costmap.border_margin", 1.0);
-    stamped_ = declare_parameter<bool>("cmd_vel_stamped", true);
+    stamped_ = declare_parameter<bool>("cmd_vel_stamped", true);                    // input type (Nav2 controller)
+    out_stamped_ = declare_parameter<bool>("cmd_vel_out_stamped", stamped_);        // output type (e.g. false: a base taking Twist)
+    in_timeout_ = d("cmd_in_timeout", 0.25);
+    const double cmd_rate = d("cmd_rate", 20.0);
     const double rate = d("rate", 5.0);
     const std::string tr = declare_parameter<std::string>("tracker_ns", "/operator_tracker");
 
@@ -70,7 +75,9 @@ class FollowGoalUpdater : public rclcpp::Node {
     pub_mark_ = create_publisher<visualization_msgs::msg::MarkerArray>("~/markers", 10);
     pub_status_ = create_publisher<std_msgs::msg::String>("~/status", 10);
     sub_state_ = create_subscription<FollowerState>(tr + "/state", rclcpp::QoS(1).transient_local(),
-        [this](FollowerState::ConstSharedPtr m) { state_ = m->state; });
+        [this](FollowerState::ConstSharedPtr m) {
+          const bool was = following(); state_ = m->state;
+          if (was && !following()) { RCLCPP_INFO(get_logger(), "left FOLLOWING: zero command"); publishCmd(0, 0); } });
     sub_pose_ = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(tr + "/operator_pose", 10,
         [this](geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr m) { op_ = m; });
     sub_vel_ = create_subscription<geometry_msgs::msg::TwistStamped>(tr + "/operator_velocity", 10,
@@ -92,17 +99,22 @@ class FollowGoalUpdater : public rclcpp::Node {
     if (P_.use_corridor) RCLCPP_WARN(get_logger(), "built without road_edge_msgs: no corridor, straight-line goals only");
 #endif
     RCLCPP_INFO(get_logger(), "mode: %s, operator behind: %s", mode.c_str(), behind.c_str());
+    if (out_stamped_) pub_cmd_s_ = create_publisher<geometry_msgs::msg::TwistStamped>("cmd_vel_gated", 10);
+    else pub_cmd_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel_gated", 10);
     if (stamped_)
       sub_cmd_s_ = create_subscription<geometry_msgs::msg::TwistStamped>("cmd_vel_in", 10, [this](geometry_msgs::msg::TwistStamped::ConstSharedPtr m) {
-        auto o = *m; const auto c = gateCmd(m->twist.linear.x, m->twist.angular.z); o.twist = geometry_msgs::msg::Twist();
-        o.twist.linear.x = c.vx; o.twist.angular.z = c.wz; pub_cmd_s_->publish(o); });
+        onCmd(m->twist.linear.x, m->twist.angular.z); });
     else
       sub_cmd_ = create_subscription<geometry_msgs::msg::Twist>("cmd_vel_in", 10, [this](geometry_msgs::msg::Twist::ConstSharedPtr m) {
-        geometry_msgs::msg::Twist o; const auto c = gateCmd(m->linear.x, m->angular.z); o.linear.x = c.vx; o.angular.z = c.wz; pub_cmd_->publish(o); });
-    if (stamped_) pub_cmd_s_ = create_publisher<geometry_msgs::msg::TwistStamped>("cmd_vel_gated", 10);
-    else pub_cmd_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel_gated", 10);
+        onCmd(m->linear.x, m->angular.z); });
+    RCLCPP_INFO(get_logger(), "cmd_vel_in %s -> cmd_vel_gated %s; zero after %.2f s without input", stamped_ ? "TwistStamped" : "Twist",
+                out_stamped_ ? "TwistStamped" : "Twist", in_timeout_);
     timer_ = create_wall_timer(std::chrono::duration<double>(1.0 / rate), [this] { tick(); });
+    watchdog_ = create_wall_timer(std::chrono::duration<double>(1.0 / cmd_rate), [this] { watchdog(); });
   }
+
+  // Zero command, published a few times so a reliable subscriber gets it even if one is lost. Called before shutdown.
+  void stop() { for (int i = 0; i < 3; ++i) publishCmd(0, 0); }
 
  private:
   bool following() const { return state_ == FollowerState::FOLLOWING; }
@@ -137,6 +149,29 @@ class FollowGoalUpdater : public rclcpp::Node {
       if (ix < b || iy < b || ix >= static_cast<int>(g->info.width) - b || iy >= static_cast<int>(g->info.height) - b) return fgu::UNKNOWN;
       const int v = g->data[iy * g->info.width + ix];
       return v < 0 ? fgu::UNKNOWN : v >= lm ? fgu::UNSAFE : fgu::SAFE; };
+  }
+
+  void publishCmd(double vx, double wz) {
+    if (out_stamped_) {
+      geometry_msgs::msg::TwistStamped o; o.header.stamp = now(); o.header.frame_id = base_frame_;
+      o.twist.linear.x = vx; o.twist.angular.z = wz; pub_cmd_s_->publish(o);
+    } else {
+      geometry_msgs::msg::Twist o; o.linear.x = vx; o.angular.z = wz; pub_cmd_->publish(o);
+    }
+  }
+
+  void onCmd(double vx, double wz) {
+    last_in_ = now(); have_in_ = true;
+    const auto c = gateCmd(vx, wz);
+    publishCmd(c.vx, c.wz);
+  }
+
+  // Zero while the controller is silent or the state is not FOLLOWING (the controller may stop publishing at any time).
+  void watchdog() {
+    const bool stale = !have_in_ || std::abs((now() - last_in_).seconds()) > in_timeout_;
+    if (stale && following() && !last_stale_) RCLCPP_WARN(get_logger(), "no cmd_vel_in for %.2f s: zero command", in_timeout_);
+    last_stale_ = stale;
+    if (stale || !following()) publishCmd(0, 0);
   }
 
   fgu::Cmd gateCmd(double vx, double wz) {
@@ -192,7 +227,8 @@ class FollowGoalUpdater : public rclcpp::Node {
 
   fgu::Params P_; fgu::Goal goal_;
   std::string side_, global_frame_, base_frame_, last_why_ = "?", last_status_;
-  double border_ = 1.0, op_timeout_, edge_timeout_, op_speed_ = 0; int lethal_min_; bool stamped_; uint8_t state_ = FollowerState::IDLE;
+  double border_ = 1.0, op_timeout_, edge_timeout_, op_speed_ = 0; int lethal_min_; bool stamped_, out_stamped_, have_in_ = false, last_stale_ = true;
+  double in_timeout_ = 0.25; rclcpp::Time last_in_{0, 0, RCL_ROS_TIME}; uint8_t state_ = FollowerState::IDLE;
   geometry_msgs::msg::PoseWithCovarianceStamped::ConstSharedPtr op_;
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr cost_;
 #ifdef HAVE_ROAD_EDGE_MSGS
@@ -212,12 +248,15 @@ class FollowGoalUpdater : public rclcpp::Node {
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr sub_cmd_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_side_;
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr sub_cost_;
-  rclcpp::TimerBase::SharedPtr timer_;
+  rclcpp::TimerBase::SharedPtr timer_, watchdog_;
 };
 
 int main(int argc, char** argv) {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<FollowGoalUpdater>());
+  auto node = std::make_shared<FollowGoalUpdater>();
+  // Ctrl-C / SIGTERM: a zero command goes out before the context shuts down
+  rclcpp::contexts::get_global_default_context()->add_pre_shutdown_callback([node] { node->stop(); });
+  rclcpp::spin(node);
   rclcpp::shutdown();
   return 0;
 }

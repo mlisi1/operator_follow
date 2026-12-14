@@ -26,7 +26,7 @@ def generate_launch_description():
                                                     description='lidar obstacle min range: 1.3 m hides the flag of the 2026-09 bags (pole and fabric)')] + depth + [
         Node(package='follow_goal_updater', executable='follow_goal_updater_node', name='follow_goal_updater',
              namespace='follow', output='screen', parameters=[fgu, {'mode': 'standalone'}],
-             remappings=[('goal_update', '/goal_update'), ('speed_limit', '/speed_limit')]),
+             remappings=[('goal_update', '/goal_update'), ('speed_limit', '/follow/speed_limit')]),
         Node(package='nav2_controller', executable='controller_server', name='controller_server', output='log',
              parameters=[nav], remappings=[('cmd_vel', '/follow/cmd_vel_in'), ('/trajectories', '/follow/trajectories')]),
         Node(package='nav2_planner', executable='planner_server', name='planner_server', output='log', parameters=[nav]),

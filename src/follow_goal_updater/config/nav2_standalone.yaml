@@ -124,7 +124,7 @@ controller_server:
     controller_frequency: 10.0
     odom_topic: /odometry/local
     enable_stamped_cmd_vel: true
-    speed_limit_topic: /speed_limit
+    speed_limit_topic: /follow/speed_limit   # ours only: another experiment (jo_operator) publishes /speed_limit
     failure_tolerance: 0.5
     progress_checker_plugins: [progress_checker]
     goal_checker_plugins: [goal_checker]

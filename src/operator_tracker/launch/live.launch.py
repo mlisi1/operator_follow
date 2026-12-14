@@ -46,6 +46,9 @@ ARGS = [  # name, default, meaning
     ('back_depth', '/back_camera/camera/aligned_depth_to_color/image_raw', 'back aligned depth'),
     ('zone_x_min', '1.5', 'handshake zone in base_link [m]'), ('zone_x_max', '3.0', ''),
     ('zone_y_min', '-1.0', ''), ('zone_y_max', '1.0', ''),
+    ('cmd_vel_out', 'cmd_vel_gated', 'gated velocity output, relative to /follow (default /follow/cmd_vel_gated, a dry run); '
+                                      'a base topic (e.g. /cmd_vel) only when the humans running the test decide the robot drives'),
+    ('cmd_vel_out_stamped', 'true', 'type of cmd_vel_out: true TwistStamped, false Twist (Jo\'s base takes Twist)'),
     ('rc_lock', 'false', 'true: an RC switch flip calls the lock (down) / release (up) service; needs bunker_msgs (Jo). '
                          'Any RC change also confirms the RC for the base safe mode'),
     ('rc_switch', 'swd', 'RC switch for rc_lock: swa | swc | swd (never swb: CAN/RC driving)'),
@@ -99,8 +102,9 @@ def generate_launch_description():
              parameters=[cfg('follow_goal_updater', 'follow_goal_updater.yaml'), sim,
                          {'mode': C('mode'), 'operator_behind': C('operator_behind'),
                           'speed.max': V(C('speed_max'), value_type=float),
-                          'costmap_topic': '/follow/global_costmap/costmap'}],
-             remappings=[('speed_limit', '/follow/speed_limit')]),
+                          'costmap_topic': '/follow/global_costmap/costmap',
+                          'cmd_vel_out_stamped': V(C('cmd_vel_out_stamped'), value_type=bool)}],
+             remappings=[('speed_limit', '/follow/speed_limit'), ('cmd_vel_gated', C('cmd_vel_out'))]),
         Node(package='operator_tracker', executable='rc_lock_trigger_node', name='rc_lock_trigger', output='screen',
              condition=IfCondition(C('rc_lock')),
              parameters=[sim, {'switch': C('rc_switch'), 'rc_topic': C('rc_topic'), 'status_topic': C('rc_status_topic')}]),

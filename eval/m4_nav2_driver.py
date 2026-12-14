@@ -59,7 +59,7 @@ class Driver(Node):
         self.create_subscription(TwistStamped, '/follow/cmd_vel_gated', lambda m: self.rec['cmd_gated'].append(
             (self.now_s(), m.twist.linear.x, m.twist.angular.z)), 10)
         self.create_subscription(PoseStamped, '/goal_update', self.on_goal, 10)
-        self.create_subscription(SpeedLimit, '/speed_limit', lambda m: self.rec['limit'].append((self.now_s(), m.speed_limit)), 10)
+        self.create_subscription(SpeedLimit, '/follow/speed_limit', lambda m: self.rec['limit'].append((self.now_s(), m.speed_limit)), 10)
         self.create_subscription(String, '/follow/follow_goal_updater/status', lambda m: self.rec['status'].append((self.now_s(), m.data)), 10)
         # checks: plans against the global costmap; the local costmap under the robot; depth obstacle clouds arrive
         lat2 = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
